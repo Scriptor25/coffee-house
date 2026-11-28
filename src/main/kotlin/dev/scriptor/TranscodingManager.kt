@@ -47,7 +47,7 @@ class TranscodingManager(
         val sourceHeight = item.height - (item.height % 2)
 
         val result = mutableListOf(
-            if (requirements.enable && sourceWidth != item.width || sourceHeight != item.height)
+            if (requirements.enable/* && sourceWidth != item.width || sourceHeight != item.height*/)
                 ScaleVariant(
                     "original",
                     sourceWidth,

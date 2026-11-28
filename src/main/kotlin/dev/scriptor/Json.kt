@@ -675,7 +675,7 @@ private fun valueFromJson(name: String, node: JsonNode, cls: KClass<*>?, type: K
                             val value = when (annotation.from) {
                                 FromJsonConverter::class -> {
                                     valueFromJson(
-                                        "$name.${propertyName}",
+                                        "$name.$propertyName",
                                         subnode,
                                         klass,
                                         property.returnType,
