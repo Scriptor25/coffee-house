@@ -47,7 +47,7 @@ class TranscodingManager(
         val sourceHeight = item.height - (item.height % 2)
 
         val result = mutableListOf(
-            if (requirements.enable/* && sourceWidth != item.width || sourceHeight != item.height*/)
+            if (requirements.enable && sourceWidth != item.width || sourceHeight != item.height)
                 ScaleVariant(
                     "original",
                     sourceWidth,
@@ -129,7 +129,8 @@ class TranscodingManager(
                 override fun upload(): List<String> = emptyList()
                 override fun download(): List<String> = emptyList()
 
-                override fun scale(width: Int, height: Int): List<String> = listOf("scale=w=$width:h=$height")
+                override fun scale(width: Int, height: Int): List<String> =
+                    listOf("scale=w=$width:h=$height")
             }
 
             else -> {
@@ -147,7 +148,8 @@ class TranscodingManager(
                     override fun upload(): List<String> = listOf("format=nv12", "hwupload")
                     override fun download(): List<String> = listOf("hwdownload", "format=nv12")
 
-                    override fun scale(width: Int, height: Int): List<String> = listOf("$scale=w=$width:h=$height")
+                    override fun scale(width: Int, height: Int): List<String> =
+                        listOf("$scale=w=$width:h=$height")
                 }
             }
         }
