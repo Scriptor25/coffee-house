@@ -168,7 +168,7 @@ fun getFileMetadata(path: Path) {
 
     val size = node.format.size.toLong()
     val duration = node.format.duration.toDouble()
-    val title = node.format.tags.title ?: path.nameWithoutExtension
+    val title = /* node.format.tags.title ?: */path.nameWithoutExtension
 
     val media = db {
         Media.new {
