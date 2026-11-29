@@ -15,51 +15,51 @@ class TmdbContext {
     @JsonSerializable
     data class ConfigurationImages(
         @all:JsonProperty("base_url")
-        val baseUrl: String,
+        val baseUrl: String? = null,
         @all:JsonProperty("secure_base_url")
-        val secureBaseUrl: String,
+        val secureBaseUrl: String? = null,
         @all:JsonProperty("backdrop_sizes")
-        val backdropSizes: List<String>,
+        val backdropSizes: List<String> = emptyList(),
         @all:JsonProperty("logo_sizes")
-        val logoSizes: List<String>,
+        val logoSizes: List<String> = emptyList(),
         @all:JsonProperty("poster_sizes")
-        val posterSizes: List<String>,
+        val posterSizes: List<String> = emptyList(),
         @all:JsonProperty("profile_sizes")
-        val profileSizes: List<String>,
+        val profileSizes: List<String> = emptyList(),
         @all:JsonProperty("still_sizes")
-        val stillSizes: List<String>,
+        val stillSizes: List<String> = emptyList(),
     )
 
     @JsonSerializable
     data class Configuration(
         @all:JsonProperty("change_keys")
-        val changeKeys: List<String>,
+        val changeKeys: List<String> = emptyList(),
         @all:JsonProperty
-        val images: ConfigurationImages,
+        val images: ConfigurationImages? = null,
     )
 
     @JsonSerializable
     data class ImageReference(
         @all:JsonProperty("aspect_ratio")
-        val aspectRatio: Double,
+        val aspectRatio: Double? = null,
         @all:JsonProperty("file_path")
         val filePath: String? = null,
         @all:JsonProperty
-        val height: Int,
+        val height: Int? = null,
         @all:JsonProperty("iso_639_1")
-        val iso6391: String,
+        val iso6391: String? = null,
         @all:JsonProperty("vote_average")
-        val voteAverage: Double,
+        val voteAverage: Double? = null,
         @all:JsonProperty("vote_count")
-        val voteCount: Int,
+        val voteCount: Int? = null,
         @all:JsonProperty
-        val width: Int,
+        val width: Int? = null,
     )
 
     @JsonSerializable
     data class ImageReferences(
         @all:JsonProperty
-        val id: Int,
+        val id: Int? = null,
         @all:JsonProperty
         val logos: List<ImageReference> = listOf(),
         @all:JsonProperty
@@ -71,211 +71,211 @@ class TmdbContext {
     @JsonSerializable
     data class AlternativeTitle(
         @all:JsonProperty("iso_3166_1")
-        val iso31661: String,
+        val iso31661: String? = null,
         @all:JsonProperty
-        val title: String,
+        val title: String? = null,
         @all:JsonProperty
-        val type: String,
+        val type: String? = null,
     )
 
     @JsonSerializable
     data class NamedReference(
         @all:JsonProperty
-        val id: Int,
+        val id: Int? = null,
         @all:JsonProperty
-        val name: String,
+        val name: String? = null,
     )
 
     @JsonSerializable
     data class LanguageReference(
         @all:JsonProperty("english_name")
-        val englishName: String,
+        val englishName: String? = null,
         @all:JsonProperty("iso_639_1")
-        val iso6391: String,
+        val iso6391: String? = null,
         @all:JsonProperty
-        val name: String,
+        val name: String? = null,
     )
 
     @JsonSerializable
     data class CountryReference(
         @all:JsonProperty("iso_3166_1")
-        val iso31661: String,
+        val iso31661: String? = null,
         @all:JsonProperty
-        val name: String,
+        val name: String? = null,
     )
 
     @JsonSerializable
     data class CompanyReference(
         @all:JsonProperty
-        val id: Int,
+        val id: Int? = null,
         @all:JsonProperty("logo_path")
         val logoPath: String? = null,
         @all:JsonProperty
-        val name: String,
+        val name: String? = null,
         @all:JsonProperty("origin_country")
-        val originCountry: String,
+        val originCountry: String? = null,
     )
 
     @JsonSerializable
     data class AggregateCreditsCastRole(
         @all:JsonProperty
-        val character: String,
+        val character: String? = null,
         @all:JsonProperty("credit_id")
-        val creditId: String,
+        val creditId: String? = null,
         @all:JsonProperty("episode_count")
-        val episodeCount: Int,
+        val episodeCount: Int? = null,
     )
 
     @JsonSerializable
     data class AggregateCreditsCast(
         @all:JsonProperty
-        val adult: Boolean = true,
+        val adult: Boolean? = null,
         @all:JsonProperty
-        val gender: Int = 0,
+        val gender: Int? = null,
         @all:JsonProperty
-        val id: Int,
+        val id: Int? = null,
         @all:JsonProperty("known_for_department")
-        val knownForDepartment: String,
+        val knownForDepartment: String? = null,
         @all:JsonProperty
-        val name: String,
+        val name: String? = null,
         @all:JsonProperty
-        val order: Int,
+        val order: Int? = null,
         @all:JsonProperty("original_name")
-        val originalName: String,
+        val originalName: String? = null,
         @all:JsonProperty
-        val popularity: Double,
+        val popularity: Double? = null,
         @all:JsonProperty("profile_path")
         val profilePath: String? = null,
         @all:JsonProperty
-        val roles: List<AggregateCreditsCastRole>,
+        val roles: List<AggregateCreditsCastRole> = emptyList(),
         @all:JsonProperty("total_episode_count")
-        val totalEpisodeCount: Int,
+        val totalEpisodeCount: Int? = null,
     )
 
     @JsonSerializable
     data class AggregateCreditsCrewJob(
         @all:JsonProperty("credit_id")
-        val creditId: String,
+        val creditId: String? = null,
         @all:JsonProperty("episode_count")
-        val episodeCount: Int,
+        val episodeCount: Int? = null,
         @all:JsonProperty
-        val job: String,
+        val job: String? = null,
     )
 
     @JsonSerializable
     data class AggregateCreditsCrew(
         @all:JsonProperty
-        val adult: Boolean = true,
+        val adult: Boolean? = null,
         @all:JsonProperty
-        val department: String,
+        val department: String? = null,
         @all:JsonProperty
-        val gender: Int = 0,
+        val gender: Int? = null,
         @all:JsonProperty
-        val id: Int,
+        val id: Int? = null,
         @all:JsonProperty
-        val jobs: List<AggregateCreditsCrewJob>,
+        val jobs: List<AggregateCreditsCrewJob> = emptyList(),
         @all:JsonProperty("known_for_department")
-        val knownForDepartment: String,
+        val knownForDepartment: String? = null,
         @all:JsonProperty
-        val name: String,
+        val name: String? = null,
         @all:JsonProperty("original_name")
-        val originalName: String,
+        val originalName: String? = null,
         @all:JsonProperty
-        val popularity: Double,
+        val popularity: Double? = null,
         @all:JsonProperty("profile_path")
         val profilePath: String? = null,
         @all:JsonProperty("total_episode_count")
-        val totalEpisodeCount: Int,
+        val totalEpisodeCount: Int? = null,
     )
 
     @JsonSerializable
     data class AggregateCredits(
         @all:JsonProperty
-        val cast: List<AggregateCreditsCast>,
+        val cast: List<AggregateCreditsCast> = emptyList(),
         @all:JsonProperty
-        val crew: List<AggregateCreditsCrew>,
+        val crew: List<AggregateCreditsCrew> = emptyList(),
         @all:JsonProperty
-        val id: Int,
+        val id: Int? = null,
     )
 
     @JsonSerializable
-    data class Translation<Data>(
+    data class Translation<Data : Any>(
         @all:JsonProperty
-        val data: Data,
+        val data: Data? = null,
         @all:JsonProperty("english_name")
-        val englishName: String,
+        val englishName: String? = null,
         @all:JsonProperty("iso_3166_1")
-        val iso31661: String,
+        val iso31661: String? = null,
         @all:JsonProperty("iso_639_1")
-        val iso6391: String,
+        val iso6391: String? = null,
         @all:JsonProperty
-        val name: String,
+        val name: String? = null,
     )
 
     @JsonSerializable
-    data class Translations<Data>(
+    data class Translations<Data : Any>(
         @all:JsonProperty
-        val id: Int,
+        val id: Int? = null,
         @all:JsonProperty
-        val translations: List<Translation<Data>>,
+        val translations: List<Translation<Data>> = emptyList(),
     )
 
     @JsonSerializable
     data class VideoReference(
         @all:JsonProperty
-        val id: String,
+        val id: String? = null,
         @all:JsonProperty("iso_3166_1")
-        val iso31661: String,
+        val iso31661: String? = null,
         @all:JsonProperty("iso_639_1")
-        val iso6391: String,
+        val iso6391: String? = null,
         @all:JsonProperty
-        val key: String,
+        val key: String? = null,
         @all:JsonProperty
-        val name: String,
+        val name: String? = null,
         @all:JsonProperty
-        val official: Boolean,
+        val official: Boolean? = null,
         @all:JsonProperty("published_at")
-        val publishedAt: String,
+        val publishedAt: String? = null,
         @all:JsonProperty
-        val site: String,
+        val site: String? = null,
         @all:JsonProperty
-        val size: Int,
+        val size: Int? = null,
         @all:JsonProperty
-        val type: String,
+        val type: String? = null,
     )
 
     @JsonSerializable
     data class VideoReferences(
         @all:JsonProperty
-        val id: Int,
+        val id: Int? = null,
         @all:JsonProperty
-        val results: List<VideoReference>,
+        val results: List<VideoReference> = emptyList(),
     )
 
     @JsonSerializable
     data class CastReference(
         @all:JsonProperty
-        val adult: Boolean = true,
+        val adult: Boolean? = null,
         @all:JsonProperty("cast_id")
-        val castId: Int = 0,
+        val castId: Int? = null,
         @all:JsonProperty
-        val character: String,
+        val character: String? = null,
         @all:JsonProperty("credit_id")
-        val creditId: String,
+        val creditId: String? = null,
         @all:JsonProperty
-        val gender: Int = 0,
+        val gender: Int? = null,
         @all:JsonProperty
-        val id: Int,
+        val id: Int? = null,
         @all:JsonProperty("known_for_department")
-        val knownForDepartment: String,
+        val knownForDepartment: String? = null,
         @all:JsonProperty
-        val name: String,
+        val name: String? = null,
         @all:JsonProperty
-        val order: Int,
+        val order: Int? = null,
         @all:JsonProperty("original_name")
-        val originalName: String,
+        val originalName: String? = null,
         @all:JsonProperty
-        val popularity: Double,
+        val popularity: Double? = null,
         @all:JsonProperty("profile_path")
         val profilePath: String? = null,
     )
@@ -283,25 +283,25 @@ class TmdbContext {
     @JsonSerializable
     data class CrewReference(
         @all:JsonProperty
-        val adult: Boolean = true,
+        val adult: Boolean? = null,
         @all:JsonProperty("credit_id")
-        val creditId: String,
+        val creditId: String? = null,
         @all:JsonProperty
-        val department: String,
+        val department: String? = null,
         @all:JsonProperty
-        val gender: Int = 0,
+        val gender: Int? = null,
         @all:JsonProperty
-        val id: Int,
+        val id: Int? = null,
         @all:JsonProperty
-        val job: String,
+        val job: String? = null,
         @all:JsonProperty("known_for_department")
-        val knownForDepartment: String,
+        val knownForDepartment: String? = null,
         @all:JsonProperty
-        val name: String,
+        val name: String? = null,
         @all:JsonProperty("original_name")
-        val originalName: String,
+        val originalName: String? = null,
         @all:JsonProperty
-        val popularity: Double,
+        val popularity: Double? = null,
         @all:JsonProperty("profile_path")
         val profilePath: String? = null,
     )
@@ -309,81 +309,81 @@ class TmdbContext {
     @JsonSerializable
     data class CreditDetailsMediaSeason(
         @all:JsonProperty("air_date")
-        val airDate: String,
+        val airDate: String? = null,
         @all:JsonProperty("episode_count")
-        val episodeCount: Int,
+        val episodeCount: Int? = null,
         @all:JsonProperty
-        val id: Int,
+        val id: Int? = null,
         @all:JsonProperty
-        val name: String,
+        val name: String? = null,
         @all:JsonProperty
-        val overview: String,
+        val overview: String? = null,
         @all:JsonProperty("poster_path")
         val posterPath: String? = null,
         @all:JsonProperty("season_number")
-        val seasonNumber: Int,
+        val seasonNumber: Int? = null,
         @all:JsonProperty("show_id")
-        val showId: Int,
+        val showId: Int? = null,
     )
 
     @JsonSerializable
     data class CreditDetailsMedia(
         @all:JsonProperty
-        val adult: Boolean = true,
+        val adult: Boolean? = null,
         @all:JsonProperty("backdrop_path")
         val backdropPath: String? = null,
         @all:JsonProperty
-        val id: Int,
+        val id: Int? = null,
         @all:JsonProperty
-        val name: String,
+        val name: String? = null,
         @all:JsonProperty("original_language")
-        val originalLanguage: String,
+        val originalLanguage: String? = null,
         @all:JsonProperty("original_name")
-        val originalName: String,
+        val originalName: String? = null,
         @all:JsonProperty
-        val overview: String,
+        val overview: String? = null,
         @all:JsonProperty("poster_path")
         val posterPath: String? = null,
         @all:JsonProperty("media_type")
-        val mediaType: String,
+        val mediaType: String? = null,
         @all:JsonProperty("genre_ids")
-        val genreIds: List<Int>,
+        val genreIds: List<Int> = emptyList(),
         @all:JsonProperty
-        val popularity: Double,
+        val popularity: Double? = null,
         @all:JsonProperty("first_air_date")
-        val firstAirDate: String,
+        val firstAirDate: String? = null,
         @all:JsonProperty("vote_average")
-        val voteAverage: Double,
+        val voteAverage: Double? = null,
         @all:JsonProperty("vote_count")
-        val voteCount: Int,
+        val voteCount: Int? = null,
         @all:JsonProperty("origin_country")
-        val originCountry: List<String> = listOf(),
+        val originCountry: List<String> = emptyList(),
         @all:JsonProperty
-        val character: String,
+        val character: String? = null,
         @all:JsonProperty
-        val episodes: List<Any>,
+        val episodes: List<Any> = emptyList(),
         @all:JsonProperty
-        val seasons: List<CreditDetailsMediaSeason>,
+        val seasons: List<CreditDetailsMediaSeason> = emptyList(),
     )
 
     @JsonSerializable
     data class CreditDetailsPerson(
         @all:JsonProperty
-        val adult: Boolean = true,
+        val adult: Boolean? = null,
         @all:JsonProperty
-        val id: Int,
+        val id: Int? = null,
         @all:JsonProperty
-        val name: String,
+        val name: String? = null,
         @all:JsonProperty("original_name")
-        val originalName: String,
+        val originalName: String? = null,
         @all:JsonProperty("media_type")
-        val mediaType: String,
+        val mediaType: String? = null,
         @all:JsonProperty
-        val popularity: Double,
+        val popularity: Double? = null,
         @all:JsonProperty
-        val gender: Int = 0,
+        val gender: Int? = null,
         @all:JsonProperty("known_for_department")
-        val knownForDepartment: String,
+        val knownForDepartment: String? = null,
         @all:JsonProperty("profile_path")
         val profilePath: String? = null,
     )
@@ -391,19 +391,19 @@ class TmdbContext {
     @JsonSerializable
     data class CreditDetails(
         @all:JsonProperty("credit_type")
-        val creditType: String,
+        val creditType: String? = null,
         @all:JsonProperty
-        val department: String,
+        val department: String? = null,
         @all:JsonProperty
-        val id: String,
+        val id: String? = null,
         @all:JsonProperty
-        val job: String,
+        val job: String? = null,
         @all:JsonProperty
-        val media: CreditDetailsMedia,
+        val media: CreditDetailsMedia? = null,
         @all:JsonProperty("media_type")
-        val mediaType: String,
+        val mediaType: String? = null,
         @all:JsonProperty
-        val person: CreditDetailsPerson,
+        val person: CreditDetailsPerson? = null,
     )
 
     @JsonSerializable
@@ -411,9 +411,9 @@ class TmdbContext {
         @all:JsonProperty("backdrop_path")
         val backdropPath: String? = null,
         @all:JsonProperty
-        val id: Int,
+        val id: Int? = null,
         @all:JsonProperty
-        val name: String,
+        val name: String? = null,
         @all:JsonProperty("poster_path")
         val posterPath: String? = null,
     )
@@ -421,159 +421,159 @@ class TmdbContext {
     @JsonSerializable
     data class MovieDetails(
         @all:JsonProperty
-        val adult: Boolean = false,
+        val adult: Boolean? = null,
         @all:JsonProperty("backdrop_path")
         val backdropPath: String? = null,
         @all:JsonProperty("belongs_to_collection")
         val belongsToCollection: MovieCollection? = null,
         @all:JsonProperty
-        val budget: Int = -1,
+        val budget: Int? = null,
         @all:JsonProperty
-        val genres: List<NamedReference> = listOf(),
+        val genres: List<NamedReference> = emptyList(),
         @all:JsonProperty
-        val homepage: String = "",
+        val homepage: String? = null,
         @all:JsonProperty
-        val id: Int,
+        val id: Int? = null,
         @all:JsonProperty("imdb_id")
         val imdbId: String? = null,
         @all:JsonProperty("origin_country")
-        val originCountry: List<String> = listOf(),
+        val originCountry: List<String> = emptyList(),
         @all:JsonProperty("original_language")
-        val originalLanguage: String,
+        val originalLanguage: String? = null,
         @all:JsonProperty("original_title")
-        val originalTitle: String,
+        val originalTitle: String? = null,
         @all:JsonProperty
-        val overview: String,
+        val overview: String? = null,
         @all:JsonProperty
-        val popularity: Double,
+        val popularity: Double? = null,
         @all:JsonProperty("poster_path")
         val posterPath: String? = null,
         @all:JsonProperty("production_companies")
-        val productionCompanies: List<CompanyReference>,
+        val productionCompanies: List<CompanyReference> = emptyList(),
         @all:JsonProperty("production_countries")
-        val productionCountries: List<CountryReference>,
+        val productionCountries: List<CountryReference> = emptyList(),
         @all:JsonProperty("release_date")
-        val releaseDate: String,
+        val releaseDate: String? = null,
         @all:JsonProperty
-        val revenue: Int,
+        val revenue: Int? = null,
         @all:JsonProperty
-        val runtime: Int = 0,
+        val runtime: Int? = null,
         @all:JsonProperty
-        val softcore: Boolean,
+        val softcore: Boolean? = null,
         @all:JsonProperty("spoken_languages")
-        val spokenLanguages: List<LanguageReference>,
+        val spokenLanguages: List<LanguageReference> = emptyList(),
         @all:JsonProperty
-        val status: String,
+        val status: String? = null,
         @all:JsonProperty
-        val tagline: String,
+        val tagline: String? = null,
         @all:JsonProperty
-        val title: String,
+        val title: String? = null,
         @all:JsonProperty
-        val video: Boolean,
+        val video: Boolean? = null,
         @all:JsonProperty("vote_average")
-        val voteAverage: Double,
+        val voteAverage: Double? = null,
         @all:JsonProperty("vote_count")
-        val voteCount: Int,
+        val voteCount: Int? = null,
     )
 
     @JsonSerializable
     data class MovieAlternativeTitles(
         @all:JsonProperty
-        val id: Int,
+        val id: Int? = null,
         @all:JsonProperty
-        val titles: List<AlternativeTitle>,
+        val titles: List<AlternativeTitle> = emptyList(),
     )
 
     @JsonSerializable
     data class MovieCredits(
         @all:JsonProperty
-        val cast: List<CastReference>,
+        val cast: List<CastReference> = emptyList(),
         @all:JsonProperty
-        val crew: List<CrewReference>,
+        val crew: List<CrewReference> = emptyList(),
         @all:JsonProperty
-        val id: Int,
+        val id: Int? = null,
     )
 
     @JsonSerializable
     data class MovieExternalIds(
         @all:JsonProperty
-        val id: Int,
+        val id: Int? = null,
         @all:JsonProperty("imdb_id")
-        val imdbId: String,
+        val imdbId: String? = null,
         @all:JsonProperty("wikidata_id")
-        val wikidataId: String,
+        val wikidataId: String? = null,
         @all:JsonProperty("facebook_id")
-        val facebookId: String,
+        val facebookId: String? = null,
         @all:JsonProperty("instagram_id")
-        val instagramId: String,
+        val instagramId: String? = null,
         @all:JsonProperty("twitter_id")
-        val twitterId: String,
+        val twitterId: String? = null,
     )
 
     @JsonSerializable
     data class MovieKeywords(
         @all:JsonProperty
-        val id: Int,
+        val id: Int? = null,
         @all:JsonProperty
-        val keywords: List<NamedReference>,
+        val keywords: List<NamedReference> = emptyList(),
     )
 
     @JsonSerializable
     data class MovieRecommendation(
         @all:JsonProperty
-        val adult: Boolean = false,
+        val adult: Boolean? = null,
         @all:JsonProperty("backdrop_path")
         val backdropPath: String? = null,
         @all:JsonProperty("genre_ids")
-        val genreIds: List<Int>,
+        val genreIds: List<Int> = emptyList(),
         @all:JsonProperty
-        val id: Int,
+        val id: Int? = null,
         @all:JsonProperty("original_language")
-        val originalLanguage: String,
+        val originalLanguage: String? = null,
         @all:JsonProperty("original_title")
-        val originalTitle: String,
+        val originalTitle: String? = null,
         @all:JsonProperty
-        val overview: String,
+        val overview: String? = null,
         @all:JsonProperty
-        val popularity: Double,
+        val popularity: Double? = null,
         @all:JsonProperty("poster_path")
         val posterPath: String? = null,
         @all:JsonProperty("release_date")
-        val releaseDate: String,
+        val releaseDate: String? = null,
         @all:JsonProperty
-        val title: String,
+        val title: String? = null,
         @all:JsonProperty
-        val video: Boolean,
+        val video: Boolean? = null,
         @all:JsonProperty("vote_average")
-        val voteAverage: Double,
+        val voteAverage: Double? = null,
         @all:JsonProperty("vote_count")
-        val voteCount: Int,
+        val voteCount: Int? = null,
     )
 
     @JsonSerializable
     data class MovieRecommendations(
         @all:JsonProperty
-        val page: Int,
+        val page: Int? = null,
         @all:JsonProperty
-        val results: List<MovieRecommendation>,
+        val results: List<MovieRecommendation> = emptyList(),
         @all:JsonProperty("total_pages")
-        val totalPages: Int,
+        val totalPages: Int? = null,
         @all:JsonProperty("total_results")
-        val totalResults: Int,
+        val totalResults: Int? = null,
     )
 
     @JsonSerializable
     data class MovieTranslationData(
         @all:JsonProperty
-        val homepage: String = "",
+        val homepage: String? = null,
         @all:JsonProperty
-        val overview: String,
+        val overview: String? = null,
         @all:JsonProperty
-        val runtime: Int = 0,
+        val runtime: Int? = null,
         @all:JsonProperty
-        val tagline: String,
+        val tagline: String? = null,
         @all:JsonProperty
-        val title: String,
+        val title: String? = null,
     )
 
     typealias MovieTranslations = Translations<MovieTranslationData>
@@ -581,13 +581,13 @@ class TmdbContext {
     @JsonSerializable
     data class ShowDetailsCreatedBy(
         @all:JsonProperty
-        val id: Int,
+        val id: Int? = null,
         @all:JsonProperty("credit_id")
-        val creditId: String,
+        val creditId: String? = null,
         @all:JsonProperty
-        val gender: Int = 0,
+        val gender: Int? = null,
         @all:JsonProperty
-        val name: String,
+        val name: String? = null,
         @all:JsonProperty("profile_path")
         val profilePath: String? = null,
     )
@@ -595,269 +595,269 @@ class TmdbContext {
     @JsonSerializable
     data class ShowDetailsLastEpisodeToAir(
         @all:JsonProperty("air_date")
-        val airDate: String,
+        val airDate: String? = null,
         @all:JsonProperty("episode_number")
-        val episodeNumber: Int,
+        val episodeNumber: Int? = null,
         @all:JsonProperty
-        val id: Int,
+        val id: Int? = null,
         @all:JsonProperty
-        val name: String,
+        val name: String? = null,
         @all:JsonProperty
-        val overview: String,
+        val overview: String? = null,
         @all:JsonProperty("production_code")
-        val productionCode: String,
+        val productionCode: String? = null,
         @all:JsonProperty
-        val runtime: Int = 0,
+        val runtime: Int? = null,
         @all:JsonProperty("show_id")
-        val showId: Int,
+        val showId: Int? = null,
         @all:JsonProperty("still_path")
         val stillPath: String? = null,
         @all:JsonProperty("vote_average")
-        val voteAverage: Double,
+        val voteAverage: Double? = null,
         @all:JsonProperty("vote_count")
-        val voteCount: Int,
+        val voteCount: Int? = null,
         @all:JsonProperty("season_number")
-        val seasonNumber: Int,
+        val seasonNumber: Int? = null,
     )
 
     @JsonSerializable
     data class ShowDetailsSeason(
         @all:JsonProperty("air_date")
-        val airDate: String,
+        val airDate: String? = null,
         @all:JsonProperty("episode_count")
-        val episodeCount: Int,
+        val episodeCount: Int? = null,
         @all:JsonProperty
-        val id: Int,
+        val id: Int? = null,
         @all:JsonProperty
-        val name: String,
+        val name: String? = null,
         @all:JsonProperty
-        val overview: String,
+        val overview: String? = null,
         @all:JsonProperty("poster_path")
         val posterPath: String? = null,
         @all:JsonProperty("season_number")
-        val seasonNumber: Int,
+        val seasonNumber: Int? = null,
         @all:JsonProperty("vote_average")
-        val voteAverage: Double,
+        val voteAverage: Double? = null,
     )
 
     @JsonSerializable
     data class ShowDetails(
         @all:JsonProperty
-        val adult: Boolean = false,
+        val adult: Boolean? = null,
         @all:JsonProperty("backdrop_path")
         val backdropPath: String? = null,
         @all:JsonProperty("created_by")
-        val createdBy: List<ShowDetailsCreatedBy>,
+        val createdBy: List<ShowDetailsCreatedBy> = emptyList(),
         @all:JsonProperty("episode_runtime")
-        val episodeRuntime: List<Int> = listOf(),
+        val episodeRuntime: List<Int> = emptyList(),
         @all:JsonProperty("first_air_date")
-        val firstAirDate: String,
+        val firstAirDate: String? = null,
         @all:JsonProperty
-        val genres: List<NamedReference> = listOf(),
+        val genres: List<NamedReference> = emptyList(),
         @all:JsonProperty
-        val homepage: String = "",
+        val homepage: String? = null,
         @all:JsonProperty
-        val id: Int,
+        val id: Int? = null,
         @all:JsonProperty("in_production")
-        val inProduction: Boolean,
+        val inProduction: Boolean? = null,
         @all:JsonProperty
-        val languages: List<String>,
+        val languages: List<String> = emptyList(),
         @all:JsonProperty("last_air_date")
-        val lastAirDate: String,
+        val lastAirDate: String? = null,
         @all:JsonProperty("last_episode_to_air")
-        val lastEpisodeToAir: ShowDetailsLastEpisodeToAir,
+        val lastEpisodeToAir: ShowDetailsLastEpisodeToAir? = null,
         @all:JsonProperty
-        val name: String,
+        val name: String? = null,
         @all:JsonProperty("next_episode_to_air")
         val nextEpisodeToAir: String? = null,
         @all:JsonProperty
-        val networks: List<CompanyReference>,
+        val networks: List<CompanyReference> = emptyList(),
         @all:JsonProperty("number_of_episodes")
-        val numberOfEpisodes: Int,
+        val numberOfEpisodes: Int? = null,
         @all:JsonProperty("number_of_seasons")
-        val numberOfSeasons: Int,
+        val numberOfSeasons: Int? = null,
         @all:JsonProperty("origin_country")
-        val originCountry: List<String> = listOf(),
+        val originCountry: List<String> = emptyList(),
         @all:JsonProperty("original_language")
-        val originalLanguage: String,
+        val originalLanguage: String? = null,
         @all:JsonProperty("original_name")
-        val originalName: String,
+        val originalName: String? = null,
         @all:JsonProperty
-        val overview: String,
+        val overview: String? = null,
         @all:JsonProperty
-        val popularity: Double,
+        val popularity: Double? = null,
         @all:JsonProperty("poster_path")
         val posterPath: String? = null,
         @all:JsonProperty("production_companies")
-        val productionCompanies: List<CompanyReference>,
+        val productionCompanies: List<CompanyReference> = emptyList(),
         @all:JsonProperty("production_countries")
-        val productionCountries: List<CountryReference>,
+        val productionCountries: List<CountryReference> = emptyList(),
         @all:JsonProperty
-        val seasons: List<ShowDetailsSeason>,
+        val seasons: List<ShowDetailsSeason> = emptyList(),
         @all:JsonProperty("spoken_languages")
-        val spokenLanguages: List<LanguageReference>,
+        val spokenLanguages: List<LanguageReference> = emptyList(),
         @all:JsonProperty
-        val status: String,
+        val status: String? = null,
         @all:JsonProperty
-        val tagline: String,
+        val tagline: String? = null,
         @all:JsonProperty
-        val type: String,
+        val type: String? = null,
         @all:JsonProperty("vote_average")
-        val voteAverage: Double,
+        val voteAverage: Double? = null,
         @all:JsonProperty("vote_count")
-        val voteCount: Int,
+        val voteCount: Int? = null,
     )
 
     @JsonSerializable
     data class ShowAlternativeTitles(
         @all:JsonProperty
-        val id: Int,
+        val id: Int? = null,
         @all:JsonProperty
-        val results: List<AlternativeTitle>,
+        val results: List<AlternativeTitle> = emptyList(),
     )
 
     @JsonSerializable
     data class ShowContentRating(
         @all:JsonProperty
-        val descriptors: List<Any>,
+        val descriptors: List<Any> = emptyList(),
         @all:JsonProperty("iso_3166_1")
-        val iso31661: String,
+        val iso31661: String? = null,
         @all:JsonProperty
-        val rating: String,
+        val rating: String? = null,
     )
 
     @JsonSerializable
     data class ShowContentRatings(
         @all:JsonProperty
-        val id: Int,
+        val id: Int? = null,
         @all:JsonProperty
-        val results: List<ShowContentRating>,
+        val results: List<ShowContentRating> = emptyList(),
     )
 
     @JsonSerializable
     data class ShowEpisodeGroup(
         @all:JsonProperty
-        val description: String,
+        val description: String? = null,
         @all:JsonProperty("episode_count")
-        val episodeCount: Int,
+        val episodeCount: Int? = null,
         @all:JsonProperty("group_count")
-        val groupCount: Int,
+        val groupCount: Int? = null,
         @all:JsonProperty
-        val id: String,
+        val id: String? = null,
         @all:JsonProperty
-        val name: String,
+        val name: String? = null,
         @all:JsonProperty
         val network: CompanyReference? = null,
         @all:JsonProperty
-        val type: Int,
+        val type: Int? = null,
     )
 
     @JsonSerializable
     data class ShowEpisodeGroups(
         @all:JsonProperty
-        val id: Int,
+        val id: Int? = null,
         @all:JsonProperty
-        val results: List<ShowEpisodeGroup>,
+        val results: List<ShowEpisodeGroup> = emptyList(),
     )
 
     @JsonSerializable
     data class ShowExternalIds(
         @all:JsonProperty
-        val id: Int,
+        val id: Int? = null,
         @all:JsonProperty("imdb_id")
-        val imdbId: String,
+        val imdbId: String? = null,
         @all:JsonProperty("freebase_mid")
-        val freebaseMId: String,
+        val freebaseMId: String? = null,
         @all:JsonProperty("freebase_id")
-        val freebaseId: String,
+        val freebaseId: String? = null,
         @all:JsonProperty("tvdb_id")
-        val tvdbId: Int,
+        val tvdbId: Int? = null,
         @all:JsonProperty("tvrage_id")
-        val tvrageId: Int,
+        val tvrageId: Int? = null,
         @all:JsonProperty("wikidata_id")
-        val wikidataId: String,
+        val wikidataId: String? = null,
         @all:JsonProperty("facebook_id")
-        val facebookId: String,
+        val facebookId: String? = null,
         @all:JsonProperty("instagram_id")
-        val instagramId: String,
+        val instagramId: String? = null,
         @all:JsonProperty("twitter_id")
-        val twitterId: String,
+        val twitterId: String? = null,
     )
 
     @JsonSerializable
     data class ShowKeywords(
         @all:JsonProperty
-        val id: Int,
+        val id: Int? = null,
         @all:JsonProperty
-        val results: List<NamedReference>,
+        val results: List<NamedReference> = emptyList(),
     )
 
     @JsonSerializable
     data class ShowRecommendation(
         @all:JsonProperty
-        val adult: Boolean = false,
+        val adult: Boolean? = null,
         @all:JsonProperty("backdrop_path")
         val backdropPath: String? = null,
         @all:JsonProperty("first_air_date")
-        val firstAirDate: String,
+        val firstAirDate: String? = null,
         @all:JsonProperty("genre_ids")
-        val genreIds: List<Int>,
+        val genreIds: List<Int> = emptyList(),
         @all:JsonProperty
-        val id: Int,
+        val id: Int? = null,
         @all:JsonProperty
-        val name: String,
+        val name: String? = null,
         @all:JsonProperty("original_language")
-        val originalLanguage: String,
+        val originalLanguage: String? = null,
         @all:JsonProperty("original_name")
-        val originalName: String,
+        val originalName: String? = null,
         @all:JsonProperty("origin_country")
-        val originCountry: List<String> = listOf(),
+        val originCountry: List<String> = emptyList(),
         @all:JsonProperty
-        val overview: String,
+        val overview: String? = null,
         @all:JsonProperty
-        val popularity: Double,
+        val popularity: Double? = null,
         @all:JsonProperty("poster_path")
         val posterPath: String? = null,
         @all:JsonProperty("vote_average")
-        val voteAverage: Double,
+        val voteAverage: Double? = null,
         @all:JsonProperty("vote_count")
-        val voteCount: Int,
+        val voteCount: Int? = null,
     )
 
     @JsonSerializable
     data class ShowRecommendations(
         @all:JsonProperty
-        val page: Int,
+        val page: Int? = null,
         @all:JsonProperty
-        val results: List<ShowRecommendation>,
+        val results: List<ShowRecommendation> = emptyList(),
         @all:JsonProperty("total_pages")
-        val totalPages: Int,
+        val totalPages: Int? = null,
         @all:JsonProperty("total_results")
-        val totalResults: Int,
+        val totalResults: Int? = null,
     )
 
     @JsonSerializable
     data class ShowSimilar(
         @all:JsonProperty
-        val page: Int,
+        val page: Int? = null,
         @all:JsonProperty
-        val results: List<ShowRecommendation>,
+        val results: List<ShowRecommendation> = emptyList(),
         @all:JsonProperty("total_pages")
-        val totalPages: Int,
+        val totalPages: Int? = null,
         @all:JsonProperty("total_results")
-        val totalResults: Int,
+        val totalResults: Int? = null,
     )
 
     @JsonSerializable
     data class ShowTranslationData(
         @all:JsonProperty
-        val homepage: String = "",
+        val homepage: String? = null,
         @all:JsonProperty
-        val name: String,
+        val name: String? = null,
         @all:JsonProperty
-        val overview: String,
+        val overview: String? = null,
         @all:JsonProperty
-        val tagline: String,
+        val tagline: String? = null,
     )
 
     typealias ShowTranslations = Translations<ShowTranslationData>
@@ -867,81 +867,81 @@ class TmdbContext {
         @all:JsonProperty("air_date")
         val airDate: String? = null,
         @all:JsonProperty
-        val crew: List<CrewReference>,
+        val crew: List<CrewReference> = emptyList(),
         @all:JsonProperty("episode_number")
-        val episodeNumber: Int,
+        val episodeNumber: Int? = null,
         @all:JsonProperty("episode_type")
-        val episodeType: String,
+        val episodeType: String? = null,
         @all:JsonProperty("guest_stars")
-        val guestStars: List<CastReference>,
+        val guestStars: List<CastReference> = emptyList(),
         @all:JsonProperty
-        val id: Int,
+        val id: Int? = null,
         @all:JsonProperty
-        val name: String,
+        val name: String? = null,
         @all:JsonProperty
-        val overview: String,
+        val overview: String? = null,
         @all:JsonProperty("production_code")
-        val productionCode: String,
+        val productionCode: String? = null,
         @all:JsonProperty
-        val runtime: Int = 0,
+        val runtime: Int? = null,
         @all:JsonProperty("season_number")
-        val seasonNumber: Int,
+        val seasonNumber: Int? = null,
         @all:JsonProperty("show_id")
-        val showId: Int,
+        val showId: Int? = null,
         @all:JsonProperty("still_path")
         val stillPath: String? = null,
         @all:JsonProperty("vote_average")
-        val voteAverage: Double,
+        val voteAverage: Double? = null,
         @all:JsonProperty("vote_count")
-        val voteCount: Int,
+        val voteCount: Int? = null,
     )
 
     @JsonSerializable
     data class SeasonDetails(
         @all:JsonProperty("_id")
-        val internalId: String,
+        val internalId: String? = null,
         @all:JsonProperty("air_date")
-        val airDate: String,
+        val airDate: String? = null,
         @all:JsonProperty
-        val episodes: List<SeasonDetailsEpisode>,
+        val episodes: List<SeasonDetailsEpisode> = emptyList(),
         @all:JsonProperty
-        val id: Int,
+        val id: Int? = null,
         @all:JsonProperty
-        val name: String,
+        val name: String? = null,
         @all:JsonProperty
-        val networks: List<CompanyReference>,
+        val networks: List<CompanyReference> = emptyList(),
         @all:JsonProperty
-        val overview: String,
+        val overview: String? = null,
         @all:JsonProperty("poster_path")
         val posterPath: String? = null,
         @all:JsonProperty("season_number")
-        val seasonNumber: Int,
+        val seasonNumber: Int? = null,
         @all:JsonProperty("vote_average")
-        val voteAverage: Double,
+        val voteAverage: Double? = null,
     )
 
     @JsonSerializable
     data class SeasonExternalIds(
         @all:JsonProperty
-        val id: Int,
+        val id: Int? = null,
         @all:JsonProperty("freebase_mid")
-        val freebaseMId: String,
+        val freebaseMId: String? = null,
         @all:JsonProperty("freebase_id")
-        val freebaseId: String,
+        val freebaseId: String? = null,
         @all:JsonProperty("tvdb_id")
-        val tvdbId: Int,
+        val tvdbId: Int? = null,
         @all:JsonProperty("tvrage_id")
-        val tvrageId: String,
+        val tvrageId: String? = null,
         @all:JsonProperty("wikidata_id")
-        val wikidataId: String,
+        val wikidataId: String? = null,
     )
 
     @JsonSerializable
     data class SeasonTranslationData(
         @all:JsonProperty
-        val name: String,
+        val name: String? = null,
         @all:JsonProperty
-        val overview: String,
+        val overview: String? = null,
     )
 
     typealias SeasonTranslations = Translations<SeasonTranslationData>
@@ -951,67 +951,67 @@ class TmdbContext {
         @all:JsonProperty("air_date")
         val airDate: String? = null,
         @all:JsonProperty
-        val crew: List<CrewReference>,
+        val crew: List<CrewReference> = emptyList(),
         @all:JsonProperty("episode_number")
-        val episodeNumber: Int,
+        val episodeNumber: Int? = null,
         @all:JsonProperty("guest_stars")
-        val guestStars: List<CastReference>,
+        val guestStars: List<CastReference> = emptyList(),
         @all:JsonProperty
-        val id: Int,
+        val id: Int? = null,
         @all:JsonProperty
-        val name: String,
+        val name: String? = null,
         @all:JsonProperty
-        val overview: String,
+        val overview: String? = null,
         @all:JsonProperty("production_code")
-        val productionCode: String,
+        val productionCode: String? = null,
         @all:JsonProperty
-        val runtime: Int = 0,
+        val runtime: Int? = null,
         @all:JsonProperty("season_number")
-        val seasonNumber: Int,
+        val seasonNumber: Int? = null,
         @all:JsonProperty("still_path")
-        val stillPath: String?,
+        val stillPath: String? = null,
         @all:JsonProperty("vote_average")
-        val voteAverage: Double,
+        val voteAverage: Double? = null,
         @all:JsonProperty("vote_count")
-        val voteCount: Int,
+        val voteCount: Int? = null,
     )
 
     @JsonSerializable
     data class EpisodeCredits(
         @all:JsonProperty
-        val cast: List<CastReference>,
+        val cast: List<CastReference> = emptyList(),
         @all:JsonProperty
-        val crew: List<CrewReference>,
+        val crew: List<CrewReference> = emptyList(),
+        @all:JsonProperty("guest_stars")
+        val guestStars: List<CastReference> = emptyList(),
         @all:JsonProperty
-        val guestStars: List<CastReference>,
-        @all:JsonProperty
-        val id: Int,
+        val id: Int? = null,
     )
 
     @JsonSerializable
     data class EpisodeExternalIds(
         @all:JsonProperty
-        val id: Int,
+        val id: Int? = null,
         @all:JsonProperty("imdb_id")
-        val imdbId: String,
+        val imdbId: String? = null,
         @all:JsonProperty("freebase_mid")
-        val freebaseMId: String,
+        val freebaseMId: String? = null,
         @all:JsonProperty("freebase_id")
-        val freebaseId: String,
+        val freebaseId: String? = null,
         @all:JsonProperty("tvdb_id")
-        val tvdbId: Int,
+        val tvdbId: Int? = null,
         @all:JsonProperty("tvrage_id")
-        val tvrageId: Int,
+        val tvrageId: Int? = null,
         @all:JsonProperty("wikidata_id")
-        val wikidataId: String,
+        val wikidataId: String? = null,
     )
 
     @JsonSerializable
     data class EpisodeTranslationData(
         @all:JsonProperty
-        val name: String,
+        val name: String? = null,
         @all:JsonProperty
-        val overview: String,
+        val overview: String? = null,
     )
 
     typealias EpisodeTranslations = Translations<EpisodeTranslationData>
@@ -1021,63 +1021,63 @@ class TmdbContext {
         @all:JsonProperty("air_date")
         val airDate: String? = null,
         @all:JsonProperty("episode_number")
-        val episodeNumber: Int,
+        val episodeNumber: Int? = null,
         @all:JsonProperty
-        val id: Int,
+        val id: Int? = null,
         @all:JsonProperty
-        val name: String,
+        val name: String? = null,
         @all:JsonProperty
-        val order: Int,
+        val order: Int? = null,
         @all:JsonProperty
-        val overview: String,
+        val overview: String? = null,
         @all:JsonProperty("production_code")
-        val productionCode: String,
+        val productionCode: String? = null,
         @all:JsonProperty
-        val runtime: Int = 0,
+        val runtime: Int? = null,
         @all:JsonProperty("season_number")
-        val seasonNumber: Int,
+        val seasonNumber: Int? = null,
         @all:JsonProperty("show_id")
-        val showId: Int,
+        val showId: Int? = null,
         @all:JsonProperty("still_path")
-        val stillPath: String,
+        val stillPath: String? = null,
         @all:JsonProperty("vote_average")
-        val voteAverage: Double,
+        val voteAverage: Double? = null,
         @all:JsonProperty("vote_count")
-        val voteCount: Int,
+        val voteCount: Int? = null,
     )
 
     @JsonSerializable
     data class EpisodeGroup(
         @all:JsonProperty
-        val episodes: List<EpisodeGroupEpisode>,
+        val episodes: List<EpisodeGroupEpisode> = emptyList(),
         @all:JsonProperty
-        val id: String,
+        val id: String? = null,
         @all:JsonProperty
-        val locked: Boolean,
+        val locked: Boolean? = null,
         @all:JsonProperty
-        val name: String,
+        val name: String? = null,
         @all:JsonProperty
-        val order: Int,
+        val order: Int? = null,
     )
 
     @JsonSerializable
     data class EpisodeGroupDetails(
         @all:JsonProperty
-        val description: String,
+        val description: String? = null,
         @all:JsonProperty("episode_count")
-        val episodeCount: Int,
+        val episodeCount: Int? = null,
         @all:JsonProperty("group_count")
-        val groupCount: Int,
+        val groupCount: Int? = null,
         @all:JsonProperty
-        val groups: List<EpisodeGroup>,
+        val groups: List<EpisodeGroup> = emptyList(),
         @all:JsonProperty
-        val id: String,
+        val id: String? = null,
         @all:JsonProperty
-        val name: String,
+        val name: String? = null,
         @all:JsonProperty
         val network: CompanyReference? = null,
         @all:JsonProperty
-        val type: Int,
+        val type: Int? = null,
     )
 
     private val cache = mutableMapOf<String, Any?>()

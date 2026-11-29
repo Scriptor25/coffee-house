@@ -10,7 +10,7 @@ import kotlin.uuid.Uuid
 data object GroupTable : UuidTable("group") {
     val parent = reference("parent_id", ParentGroupTable, onDelete = ReferenceOption.CASCADE)
     val tmdbId = text("tmdb_id").nullable()
-    val title = text("title")
+    val title = text("title").nullable()
     val index = integer("index")
 }
 

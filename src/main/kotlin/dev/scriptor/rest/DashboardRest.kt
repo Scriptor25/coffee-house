@@ -873,7 +873,7 @@ class DashboardRest {
                 groups.map {
                     MediaListItem(
                         href = "/group/${it.id}",
-                        title = it.title,
+                        title = it.title ?: "${it.id}",
                         thumbnail = { className, sizes ->
                             component(::ImageComponent) {
                                 this.className = className
@@ -941,7 +941,7 @@ class DashboardRest {
                                                 value = group.id.toString()
                                                 selected = group.id == viewGroup?.id
                                             }) {
-                                                +group.title
+                                                +(group.title ?: "${group.id}")
                                             }
                                         }
 
@@ -956,9 +956,10 @@ class DashboardRest {
                             }
                         }
 
-                        p {
-                            if (viewGroup != null) {
-                                span { +viewGroup.description }
+                        when (val desc = viewGroup?.description) {
+                            null -> Unit
+                            else -> {
+                                p { +desc }
                             }
                         }
 
@@ -1214,7 +1215,7 @@ class DashboardRest {
                     main {
                         section({ htmlClass = "header" }) {
                             div {
-                                h1 { +group.title }
+                                h1 { +(group.title ?: "${group.id}") }
 
                                 p {
                                     button({
@@ -1227,7 +1228,7 @@ class DashboardRest {
                                             emitPlayback(
                                                 "group",
                                                 group.id.value,
-                                                group.title,
+                                                group.title ?: "${group.id}",
                                             )
                                         }
                                     }

@@ -28,7 +28,7 @@ class GroupRest {
 
         return context.createPlayback(
             principal.id,
-            group.title,
+            group.title ?: "${group.id}",
             items,
         )
     }

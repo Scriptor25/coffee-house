@@ -25,7 +25,11 @@ enum class TmdbImageType {
 }
 
 fun buildTmdbImages(configuration: TmdbContext.Configuration, type: TmdbImageType, path: String): List<ImageData> {
+    if (configuration.images == null)
+        return emptyList()
+
     val base = configuration.images.secureBaseUrl
+        ?: return emptyList()
 
     val sizes = when (type) {
         TmdbImageType.BACKDROP -> configuration.images.backdropSizes
@@ -100,7 +104,7 @@ fun getMovieMetadata(
 
                         else -> {
                             this.tmdbId = details.id
-                            this.title = details.title
+                            this.title = details.title ?: node.path.name
                             this.description = details.overview
                             this.poster = when (val path = details.posterPath) {
                                 null -> listOf()
@@ -198,8 +202,8 @@ fun getEpisodeMetadata(
                         }
 
                         else -> {
-                            this.index = details.episodeNumber
-                            this.title = details.name
+                            this.index = details.episodeNumber ?: episodeNumber ?: index
+                            this.title = details.name ?: media.title
                             this.description = details.overview
                             this.still = when (val path = details.stillPath) {
                                 null -> listOf()
@@ -270,8 +274,8 @@ fun getSeasonMetadata(
                         }
 
                         else -> {
-                            this.index = details.seasonNumber
-                            this.title = details.name
+                            this.index = details.seasonNumber ?: seasonNumber ?: index
+                            this.title = details.name ?: node.path.name
                             this.description = details.overview
                             this.poster = when (val path = details.posterPath) {
                                 null -> listOf()
@@ -351,7 +355,7 @@ fun getShowMetadata(
 
                         else -> {
                             this.tmdbId = details.id
-                            this.title = details.name
+                            this.title = details.name ?: node.path.name
                             this.description = details.overview
                             this.poster = when (val path = details.posterPath) {
                                 null -> listOf()
@@ -388,7 +392,11 @@ fun getShowMetadata(
 
     if (groups != null) {
         for (result in groups.results) {
-            val details = context.getEpisodeGroupDetails(result.id) ?: continue
+            if (result.id == null)
+                continue
+
+            val details = context.getEpisodeGroupDetails(result.id)
+                ?: continue
 
             val parent = when (val entity = db {
                 ParentGroup
@@ -398,16 +406,16 @@ fun getShowMetadata(
                 null -> db {
                     ParentGroup.new {
                         this.show = show
-                        this.tmdbId = details.id
-                        this.title = details.name
-                        this.description = details.description
+                        this.tmdbId = details.id ?: result.id
+                        this.title = details.name ?: result.name
+                        this.description = details.description ?: result.description
                     }
                 }
 
                 else -> entity
             }
 
-            for (group in details.groups) {
+            for ((index, group) in details.groups.withIndex()) {
                 val child = when (val entity = db {
                     Group
                         .find(GroupTable.tmdbId eq group.id)
@@ -418,7 +426,7 @@ fun getShowMetadata(
                             this.parent = parent
                             this.tmdbId = group.id
                             this.title = group.name
-                            this.index = group.order
+                            this.index = group.order ?: index
                         }
                     }
 
@@ -427,14 +435,14 @@ fun getShowMetadata(
 
                 db {
                     val episodes = group.episodes
-                        .mapNotNull { ref ->
+                        .mapIndexedNotNull { index, ref ->
                             val episode = show.seasons
                                 .firstOrNull { it.index == ref.seasonNumber }
                                 ?.episodes
                                 ?.firstOrNull { it.index == ref.episodeNumber }
 
                             if (episode != null)
-                                episode to ref.order
+                                episode to (ref.order ?: index)
                             else null
                         }
                         .filter { it.first !in child.episodes }

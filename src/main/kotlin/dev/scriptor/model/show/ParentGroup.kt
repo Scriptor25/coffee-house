@@ -10,8 +10,8 @@ import kotlin.uuid.Uuid
 data object ParentGroupTable : UuidTable("parent_group") {
     val show = reference("show_id", ShowTable, onDelete = ReferenceOption.CASCADE)
     val tmdbId = text("tmdb_id")
-    val title = text("title")
-    val description = text("description")
+    val title = text("title").nullable()
+    val description = text("description").nullable()
 }
 
 class ParentGroup(id: EntityID<Uuid>) : UuidEntity(id) {
