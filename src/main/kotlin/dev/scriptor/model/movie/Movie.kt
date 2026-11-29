@@ -3,10 +3,13 @@ package dev.scriptor.model.movie
 import dev.scriptor.*
 import dev.scriptor.model.media.Media
 import dev.scriptor.model.media.path
+import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.dao.id.EntityID
 import org.jetbrains.exposed.v1.core.dao.id.UuidTable
+import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.dao.UuidEntity
 import org.jetbrains.exposed.v1.dao.UuidEntityClass
+import org.jetbrains.exposed.v1.jdbc.selectAll
 import kotlin.uuid.Uuid
 
 @JsonSerializable
@@ -60,11 +63,17 @@ class Movie(id: EntityID<Uuid>) : UuidEntity(id) {
     @JsonProperty
     var backdrop by MovieTable.backdrop
 
-    val items by Media via MovieMediaTable
+    val items
+        get() = MovieMediaTable
+            .selectAll()
+            .where { (MovieMediaTable.movie eq id) and (MovieMediaTable.extra eq false) }
+            .map { row -> Media[row[MovieMediaTable.media]] }
 
-    @JsonProperty("items")
-    val jsonItems
-        get() = items.map { it.id.value }
+    val extra
+        get() = MovieMediaTable
+            .selectAll()
+            .where { (MovieMediaTable.movie eq id) and (MovieMediaTable.extra eq true) }
+            .map { row -> Media[row[MovieMediaTable.media]] }
 
     override fun toString(): String {
         return "Movie(id=$id, path=$path, tmdbId=$tmdbId, title=$title, description=$description, poster=$poster, backdrop=$backdrop)"

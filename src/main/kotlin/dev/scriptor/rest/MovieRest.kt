@@ -52,4 +52,23 @@ class MovieRest {
             items,
         )
     }
+
+    @Post("/[id]/playback/extra", "*/*", "text/plain")
+    context(principal: Principal, context: PlaybackContext)
+    fun createMoviePlaybackExtra(@PathParameter id: Uuid): String {
+        val movie = db { Movie.findById(id) }
+            ?: throw NotFoundSignal()
+
+        val items = db {
+            movie.extra.map {
+                PlaybackItem(it.id.value, it.title)
+            }
+        }
+
+        return context.createPlayback(
+            principal.id,
+            movie.title,
+            items,
+        )
+    }
 }

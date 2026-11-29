@@ -494,7 +494,7 @@ fun getTmdbMetadata(nodes: Nodes) {
         ?: error("failed to get tmdb configuration")
 
     db {
-        Movie.all().filter { it.items.empty() }.forEach { it.delete() }
+        Movie.all().filter { it.items.isEmpty() && it.extra.isEmpty() }.forEach { it.delete() }
         Season.all().filter { it.episodes.empty() }.forEach { it.delete() }
         Show.all().filter { it.seasons.empty() }.forEach { it.delete() }
     }

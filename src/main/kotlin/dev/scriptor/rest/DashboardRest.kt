@@ -263,13 +263,14 @@ class DashboardRest {
 
     fun <T> JsNodeBuilder<T>.emitPlayback(
         resource: String,
+        extra: Boolean,
         id: Uuid,
         title: String,
         playlist: String = "playlist.m3u8",
     ) {
         val result = window
             .fetch(
-                "/resource/$resource/${id}/playback",
+                "/resource/$resource/${id}/playback${if (extra) "/extra" else ""}",
                 jsObject {
                     this["method"] = jsString("post")
                 },
@@ -713,8 +714,27 @@ class DashboardRest {
                                 on("click") {
                                     emitPlayback(
                                         "movie",
+                                        false,
                                         movie.id.value,
                                         movie.title,
+                                    )
+                                }
+                            }
+                        }
+
+                        p {
+                            button({
+                                booleanData("gamepad", true)
+                                type = HtmlButtonElementType.BUTTON
+                            }) {
+                                +"Play Extra"
+
+                                on("click") {
+                                    emitPlayback(
+                                        "movie",
+                                        true,
+                                        movie.id.value,
+                                        "${movie.title} Extra",
                                     )
                                 }
                             }
@@ -1116,6 +1136,7 @@ class DashboardRest {
                                         on("click") {
                                             emitPlayback(
                                                 "season",
+                                                false,
                                                 season.id.value,
                                                 season.title,
                                             )
@@ -1227,6 +1248,7 @@ class DashboardRest {
                                         on("click") {
                                             emitPlayback(
                                                 "group",
+                                                false,
                                                 group.id.value,
                                                 group.title ?: "${group.id}",
                                             )
@@ -1338,6 +1360,7 @@ class DashboardRest {
                                         on("click") {
                                             emitPlayback(
                                                 "episode",
+                                                false,
                                                 episode.id.value,
                                                 episode.title,
                                                 "0/master.m3u8",
@@ -1472,6 +1495,7 @@ class DashboardRest {
                                 on("click") {
                                     emitPlayback(
                                         "other",
+                                        false,
                                         other.id.value,
                                         other.title,
                                         "0/master.m3u8",
