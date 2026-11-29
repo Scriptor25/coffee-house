@@ -131,7 +131,7 @@ class TmdbContext {
         @all:JsonProperty
         val adult: Boolean = true,
         @all:JsonProperty
-        val gender: Int,
+        val gender: Int = 0,
         @all:JsonProperty
         val id: Int,
         @all:JsonProperty("known_for_department")
@@ -169,7 +169,7 @@ class TmdbContext {
         @all:JsonProperty
         val department: String,
         @all:JsonProperty
-        val gender: Int,
+        val gender: Int = 0,
         @all:JsonProperty
         val id: Int,
         @all:JsonProperty
@@ -263,7 +263,7 @@ class TmdbContext {
         @all:JsonProperty("credit_id")
         val creditId: String,
         @all:JsonProperty
-        val gender: Int,
+        val gender: Int = 0,
         @all:JsonProperty
         val id: Int,
         @all:JsonProperty("known_for_department")
@@ -289,7 +289,7 @@ class TmdbContext {
         @all:JsonProperty
         val department: String,
         @all:JsonProperty
-        val gender: Int,
+        val gender: Int = 0,
         @all:JsonProperty
         val id: Int,
         @all:JsonProperty
@@ -381,7 +381,7 @@ class TmdbContext {
         @all:JsonProperty
         val popularity: Double,
         @all:JsonProperty
-        val gender: Int,
+        val gender: Int = 0,
         @all:JsonProperty("known_for_department")
         val knownForDepartment: String,
         @all:JsonProperty("profile_path")
@@ -585,7 +585,7 @@ class TmdbContext {
         @all:JsonProperty("credit_id")
         val creditId: String,
         @all:JsonProperty
-        val gender: Int,
+        val gender: Int = 0,
         @all:JsonProperty
         val name: String,
         @all:JsonProperty("profile_path")
