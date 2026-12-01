@@ -1,8 +1,5 @@
 package dev.scriptor
 
-import dev.scriptor.reflect.getClass
-import dev.scriptor.reflect.getClassId
-import dev.scriptor.reflect.getType
 import dev.scriptor.server.Provider
 import dev.scriptor.server.converter.Converter
 import org.jetbrains.exposed.v1.core.Column
@@ -597,7 +594,7 @@ fun parseJson(text: String): JsonNode {
 }
 
 context(provider: Provider?)
-private fun valueFromJson(name: String, node: JsonNode, cls: KClass<*>?, type: KType): Any? {
+private fun valueFromJson(name: String, node: JsonNode, type: KType): Any? {
     if (node is JsonNullNode) {
         if (!type.isMarkedNullable) {
             error("type $type is not nullable, but node '$name' is ${node::class}")
@@ -644,7 +641,6 @@ private fun valueFromJson(name: String, node: JsonNode, cls: KClass<*>?, type: K
                     valueFromJson(
                         "$name[$index]",
                         subnode,
-                        null,
                         type.arguments[0].type!!,
                     )
                 }
@@ -677,7 +673,6 @@ private fun valueFromJson(name: String, node: JsonNode, cls: KClass<*>?, type: K
                                     valueFromJson(
                                         "$name.$propertyName",
                                         subnode,
-                                        klass,
                                         property.returnType,
                                     )
                                 }
@@ -713,9 +708,8 @@ private fun valueFromJson(name: String, node: JsonNode, cls: KClass<*>?, type: K
                             val value = when (annotation?.from) {
                                 null, FromJsonConverter::class -> {
                                     valueFromJson(
-                                        "$name.${parameterName}",
+                                        "$name.$parameterName",
                                         subnode,
-                                        klass,
                                         parameter.type,
                                     )
                                 }
@@ -738,13 +732,9 @@ private fun valueFromJson(name: String, node: JsonNode, cls: KClass<*>?, type: K
         }
 
         else if (provider != null) -> {
-            val src = getType<JsonNode>()
-            val dst = when (cls) {
-                null -> getType(type)
-                else -> getType(getClassId(cls), type)
-            }
+            val src = node::class.starProjectedType
 
-            val convert = provider[src to dst]
+            val convert = provider[src to type]
                 ?: error("conversion from node '$name' (${node::class}) to type '$type' is not implemented")
 
             convert(node)
@@ -756,7 +746,7 @@ private fun valueFromJson(name: String, node: JsonNode, cls: KClass<*>?, type: K
 
 context(_: Provider?)
 fun JsonNode.valueFromJson(type: KType): Any? {
-    return valueFromJson("<root>", this, null, type)
+    return valueFromJson("<root>", this, type)
 }
 
 context(_: Provider?)
@@ -782,7 +772,12 @@ fun valueToJson(value: Any?, root: Boolean): JsonNode {
     if (!root) {
         val convert = when (provider) {
             null -> null
-            else -> provider[getClass(klass).createType() to getType<JsonNode>()]
+            else -> {
+                val src = klass.starProjectedType
+                val dst = typeOf<JsonNode>()
+
+                provider[src to dst]
+            }
         }
 
         if (convert != null) {

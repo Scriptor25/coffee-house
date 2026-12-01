@@ -5,7 +5,6 @@ name = "coffee-house"
 
 [dependencies]
 maven = [
-    "dev.scriptor:reflect:1.0.0",
     "dev.scriptor:coffee-rest:1.0.0",
     "dev.scriptor:coffee-rest-jvm:1.0.0",
     "dev.scriptor:coffee-rest-ui:1.0.0",
