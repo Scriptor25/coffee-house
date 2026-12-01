@@ -487,7 +487,7 @@ fun getOtherMetadata(path: Path): Other {
 
 context(provider: Provider)
 fun getTmdbMetadata(nodes: Nodes) {
-    val locale: String? = provider.getT("locale")
+    val locale: String? = provider["locale"]
 
     val context = TmdbContext()
     val configuration = context.getConfiguration()

@@ -40,8 +40,8 @@ class SessionContext {
 
     context(provider: Provider)
     fun createSession(username: String, password: String, instant: Instant = Clock.System.now()): Jwt? {
-        val defaultUsername: String? = provider.getT("username")
-        val defaultPassword: String? = provider.getT("password")
+        val defaultUsername: String? = provider["username"]
+        val defaultPassword: String? = provider["password"]
 
         val id: Uuid
         if (defaultUsername != null && defaultPassword != null && username == defaultUsername) {

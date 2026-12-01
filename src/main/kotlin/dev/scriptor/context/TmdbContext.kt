@@ -1087,7 +1087,7 @@ class TmdbContext {
         resource: String,
         params: Map<String, Any?> = mapOf(),
     ): T? {
-        val log: Logger = provider.getT()
+        val log: Logger = provider.get()
             ?: error("missing log")
 
         val params = params.toSortedMap()
@@ -1114,7 +1114,7 @@ class TmdbContext {
             return cache[uri] as? T
         }
 
-        val token: String = provider.getT("tmdb-token")
+        val token: String = provider["tmdb-token"]
             ?: error("missing tmdb-token")
 
         val client = HttpClient.newHttpClient()

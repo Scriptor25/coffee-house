@@ -122,9 +122,9 @@ private fun parseFrameRate(value: String?): Double {
 
 context(provider: Provider)
 fun getFileMetadata(path: Path) {
-    val ffprobe: String = provider.getT("ffprobe")
+    val ffprobe: String = provider["ffprobe"]
         ?: error("missing ffprobe")
-    val log: Logger = provider.getT()
+    val log: Logger = provider.get()
         ?: error("missing log")
 
     val attributes = Files.readAttributes(path, BasicFileAttributes::class.java)
@@ -311,7 +311,7 @@ fun getFileMetadata(path: Path) {
 
 context(provider: Provider)
 fun getFileMetadata(paths: List<Path>) {
-    val log: Logger = provider.getT()
+    val log: Logger = provider.get()
         ?: error("missing log")
 
     val existing = db {

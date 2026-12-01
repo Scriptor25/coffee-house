@@ -165,7 +165,7 @@ fun main() {
     val log = getLogger("coffee-house")
     log.level = Level.ALL
 
-    provider.setT(log)
+    provider.set(log)
 
     val databasePath = cache / "index.db"
     databasePath.createParentDirectories()
@@ -175,7 +175,7 @@ fun main() {
         connection.createStatement().use { it.execute("PRAGMA foreign_keys = ON") }
         connection
     })
-    provider.setT(database)
+    provider.set(database)
 
     val databaseThread = Thread { DatabaseController.run(database) }
     databaseThread.name = "database"
@@ -234,7 +234,7 @@ fun main() {
             CodecId(targetSubtitleCodec),
         ),
     )
-    provider.setT(transcoding)
+    provider.set(transcoding)
 
     val server = server(log, provider) {
         when {
@@ -278,7 +278,7 @@ fun main() {
             Duration.ZERO,
             ofMinutes(60L).toKotlinDuration(),
         ) {
-            val context: PlaybackContext = provider.getT()
+            val context: PlaybackContext = provider.get()
                 ?: error("missing playback context")
             context.cleanup()
         }
@@ -288,7 +288,7 @@ fun main() {
             Duration.ZERO,
             ofHours(24L).toKotlinDuration()
         ) {
-            val context: TranscodingManager = provider.getT()
+            val context: TranscodingManager = provider.get()
                 ?: error("missing transcoding manager")
             context.cleanup()
         }
@@ -299,7 +299,7 @@ fun main() {
 
 context(provider: Provider)
 fun scanFilesystem(root: Path) {
-    val log: Logger = provider.getT()
+    val log: Logger = provider.get()
         ?: error("missing log")
 
     log.info("walk file tree")
