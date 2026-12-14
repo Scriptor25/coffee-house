@@ -22,15 +22,9 @@ class HeaderComponent : Component {
                 Attribute("class", AttributeValue.StringValue("header")),
             ),
         ).apply {
-            a({
-                booleanData("gamepad", true)
-                href = "/"
-            }) { +"Dashboard" }
-            for (link in links) {
-                a({
-                    booleanData("gamepad", true)
-                    href = link.first
-                }) { +link.second }
+            a({ href = "/" }) { +"Dashboard" }
+            for ((target, title) in links) {
+                a({ href = target }) { +title }
             }
         }.build()
     }

@@ -42,7 +42,7 @@ class SessionContext {
     fun createSession(username: String, password: String, instant: Instant = Clock.System.now()): Jwt? {
         val defaultUsername: String? = provider["username"]
         val defaultPassword: String? = provider["password"]
-        val secret: String? = provider["jwt-token"]
+        val secret: String? = provider["jwt-secret"]
 
         val id: Uuid
         if (defaultUsername != null && defaultPassword != null && username == defaultUsername) {
@@ -71,7 +71,7 @@ class SessionContext {
 
     context(provider: Provider)
     fun renewSession(principal: Principal, instant: Instant = Clock.System.now()): Jwt {
-        val secret: String? = provider["jwt-token"]
+        val secret: String? = provider["jwt-secret"]
         
         return generateToken(principal.id, instant, secret)
     }

@@ -1114,7 +1114,7 @@ class TmdbContext {
             return cache[uri] as? T
         }
 
-        val token: String = provider["tmdb-secret"]
+        val secret: String = provider["tmdb-secret"]
             ?: error("missing tmdb-secret")
 
         val client = HttpClient.newHttpClient()
@@ -1122,7 +1122,7 @@ class TmdbContext {
             .GET()
             .uri(URI.create(uri))
             .header("Accept", "application/json")
-            .header("Authorization", "Bearer $token")
+            .header("Authorization", "Bearer $secret")
             .build()
 
         val response = client.send(

@@ -34,17 +34,13 @@ class MediaListItemComponent : Component {
 
             div({ htmlClass = "content" }) {
                 a({
-                    booleanData("gamepad", true)
                     htmlClass = "title"
                     href = listItem.href
                 }) { +listItem.title }
 
                 when (val description = listItem.description) {
                     null -> Unit
-                    else ->
-                        p({
-                            htmlClass = "description"
-                        }) { +description }
+                    else -> p({ htmlClass = "description" }) { +description }
                 }
             }
         }.build()

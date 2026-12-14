@@ -322,6 +322,9 @@ fun scanFilesystem(root: Path) {
 
     context(provider) {
         getFileMetadata(paths)
-        getTmdbMetadata(nodes)
+
+        val secret: String? = provider["tmdb-secret"]
+        if (secret != null)
+            getTmdbMetadata(nodes)
     }
 }

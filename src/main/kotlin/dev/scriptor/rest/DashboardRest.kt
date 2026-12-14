@@ -80,12 +80,6 @@ class DashboardRest {
     }
 
     @Public
-    @Get("/gamepad.js", "text/javascript")
-    fun getGamepadScript(): Result {
-        return resource("gamepad.js")
-    }
-
-    @Public
     @Get("/health")
     fun getHealth(): Unit = throw NoContentSignal()
 
@@ -124,27 +118,6 @@ class DashboardRest {
             font = "inherit"
             color = "inherit"
             outline = "none"
-        }
-
-        define("#gamepad-overlay") {
-            display = CssDisplay.NONE
-            position = "fixed"
-            inset = "0"
-            zIndex = "2147483647"
-            cursor = "none"
-            pointerEvents = "auto"
-        }
-
-        define("html.gamepad-active") {
-            cursor = "none !important"
-
-            define("*") {
-                cursor = "none !important"
-            }
-
-            define("#gamepad-overlay") {
-                display = CssDisplay.BLOCK
-            }
         }
 
         define("body") {
@@ -376,8 +349,6 @@ class DashboardRest {
                     title("Dashboard")
                 }
                 body {
-                    div({ this.id = "gamepad-overlay" })
-
                     main {
                         h1 { +"Dashboard" }
                         h2 { +"Welcome back${if (user != null) ", ${user.name}" else ""}" }
@@ -471,10 +442,7 @@ class DashboardRest {
 
     @Public
     @Post("/login", "application/x-www-form-urlencoded")
-    context(
-        _: Provider,
-        sessions: SessionContext,
-    )
+    context(_: Provider, sessions: SessionContext)
     fun login(@QueryParameter next: String = "/", @Body body: String): Result {
         val parameters = body
             .split("&")
@@ -532,8 +500,6 @@ class DashboardRest {
                 }
 
                 body {
-                    div({ this.id = "gamepad-overlay" })
-
                     main {
                         h1 { +"Login" }
 
@@ -546,7 +512,6 @@ class DashboardRest {
                                 label {
                                     span { +"Username" }
                                     input {
-                                        booleanData("gamepad", true)
                                         type = HtmlInputElementType.TEXT
                                         name = "username"
                                         autoComplete = "username"
@@ -556,7 +521,6 @@ class DashboardRest {
                                 label {
                                     span { +"Password" }
                                     input {
-                                        booleanData("gamepad", true)
                                         type = HtmlInputElementType.PASSWORD
                                         name = "password"
                                         autoComplete = "current-password"
@@ -564,12 +528,7 @@ class DashboardRest {
                                     }
                                 }
                             }
-                            button({
-                                booleanData("gamepad", true)
-                                type = HtmlButtonElementType.SUBMIT
-                            }) {
-                                +"Login"
-                            }
+                            button({ type = HtmlButtonElementType.SUBMIT }) { +"Login" }
                         }
                     }
                 }
@@ -623,8 +582,6 @@ class DashboardRest {
                 }
 
                 body {
-                    div({ this.id = "gamepad-overlay" })
-
                     +component(::HeaderComponent) {}
 
                     main {
@@ -671,8 +628,6 @@ class DashboardRest {
                 }
 
                 body {
-                    div({ this.id = "gamepad-overlay" })
-
                     +component(::HeaderComponent) {
                         links = listOf(
                             "/movie" to "Movies",
@@ -705,10 +660,7 @@ class DashboardRest {
                         }
 
                         p {
-                            button({
-                                booleanData("gamepad", true)
-                                type = HtmlButtonElementType.BUTTON
-                            }) {
+                            button({ type = HtmlButtonElementType.BUTTON }) {
                                 +"Play"
 
                                 on("click") {
@@ -723,10 +675,7 @@ class DashboardRest {
                         }
 
                         p {
-                            button({
-                                booleanData("gamepad", true)
-                                type = HtmlButtonElementType.BUTTON
-                            }) {
+                            button({ type = HtmlButtonElementType.BUTTON }) {
                                 +"Play Extra"
 
                                 on("click") {
@@ -814,8 +763,6 @@ class DashboardRest {
                 }
 
                 body {
-                    div({ this.id = "gamepad-overlay" })
-
                     +component(::HeaderComponent) {}
 
                     main {
@@ -915,8 +862,6 @@ class DashboardRest {
                 }
 
                 body {
-                    div({ this.id = "gamepad-overlay" })
-
                     +component(::HeaderComponent) {
                         links = listOf(
                             "/show" to "Shows",
@@ -945,10 +890,7 @@ class DashboardRest {
                             p {
                                 label({ htmlClass = "view" }) {
                                     span { +"Select Episode Order" }
-                                    select({
-                                        booleanData("gamepad", true)
-                                        name = "view"
-                                    }) {
+                                    select({ name = "view" }) {
                                         option({
                                             value = ""
                                             selected = viewGroup == null
@@ -1098,8 +1040,6 @@ class DashboardRest {
                 }
 
                 body {
-                    div({ this.id = "gamepad-overlay" })
-
                     +component(::HeaderComponent) {
                         links = listOf(
                             "/show" to "Shows",
@@ -1127,10 +1067,7 @@ class DashboardRest {
                                 }
 
                                 p {
-                                    button({
-                                        booleanData("gamepad", true)
-                                        type = HtmlButtonElementType.BUTTON
-                                    }) {
+                                    button({ type = HtmlButtonElementType.BUTTON }) {
                                         +"Play all"
 
                                         on("click") {
@@ -1224,8 +1161,6 @@ class DashboardRest {
                 }
 
                 body {
-                    div({ this.id = "gamepad-overlay" })
-
                     +component(::HeaderComponent) {
                         links = listOf(
                             "/show" to "Shows",
@@ -1239,10 +1174,7 @@ class DashboardRest {
                                 h1 { +(group.title ?: "${group.id}") }
 
                                 p {
-                                    button({
-                                        booleanData("gamepad", true)
-                                        type = HtmlButtonElementType.BUTTON
-                                    }) {
+                                    button({ type = HtmlButtonElementType.BUTTON }) {
                                         +"Play all"
 
                                         on("click") {
@@ -1321,8 +1253,6 @@ class DashboardRest {
                 }
 
                 body {
-                    div({ this.id = "gamepad-overlay" })
-
                     +component(::HeaderComponent) {
                         links = listOf(
                             "/show" to "Shows",
@@ -1351,10 +1281,7 @@ class DashboardRest {
                                 }
 
                                 p {
-                                    button({
-                                        booleanData("gamepad", true)
-                                        type = HtmlButtonElementType.BUTTON
-                                    }) {
+                                    button({ type = HtmlButtonElementType.BUTTON }) {
                                         +"Play"
 
                                         on("click") {
@@ -1433,8 +1360,6 @@ class DashboardRest {
                 }
 
                 body {
-                    div({ this.id = "gamepad-overlay" })
-
                     +component(::HeaderComponent) {}
 
                     main {
@@ -1474,8 +1399,6 @@ class DashboardRest {
                 }
 
                 body {
-                    div({ this.id = "gamepad-overlay" })
-
                     +component(::HeaderComponent) {
                         links = listOf(
                             "/other" to "Others",
@@ -1486,10 +1409,7 @@ class DashboardRest {
                         h1 { +other.title }
 
                         p {
-                            button({
-                                booleanData("gamepad", true)
-                                type = HtmlButtonElementType.BUTTON
-                            }) {
+                            button({ type = HtmlButtonElementType.BUTTON }) {
                                 +"Play"
 
                                 on("click") {
@@ -1537,21 +1457,12 @@ class DashboardRest {
                 }
 
                 body {
-                    div({ this.id = "gamepad-overlay" })
-
                     main {
                         h1 { +"404" }
                         h2 { +"Not Found" }
 
                         p { +"The requested resource does not exist." }
-                        p {
-                            a({
-                                booleanData("gamepad", true)
-                                href = "/"
-                            }) {
-                                +"Dashboard"
-                            }
-                        }
+                        p { a({ href = "/" }) { +"Dashboard" } }
                     }
                 }
             }
