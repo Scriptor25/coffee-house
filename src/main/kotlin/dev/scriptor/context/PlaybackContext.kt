@@ -27,7 +27,7 @@ class PlaybackContext {
         name: String,
         items: List<PlaybackItem>,
     ): String {
-        val user = sharedDb { User[userId] }
+        val user = sharedDb { User.findById(userId) }
 
         val createdAt = Clock.System.now()
         val expiresAt = createdAt + ofHours(24).toKotlinDuration()

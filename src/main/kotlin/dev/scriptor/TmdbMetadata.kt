@@ -133,7 +133,7 @@ fun getMovieMetadata(
             .filter { it !in movie.items }
         val extra = node.extra
             .flatMap { Media.find(MediaTable.path eq it).toList() }
-            .filter { it !in movie.items }
+            .filter { it !in movie.extra }
 
         MovieMediaTable.batchInsert(items) { media ->
             this[MovieMediaTable.movie] = movie.id

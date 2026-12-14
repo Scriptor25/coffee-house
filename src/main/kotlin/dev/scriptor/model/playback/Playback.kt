@@ -18,7 +18,7 @@ import kotlin.uuid.Uuid
 
 object PlaybackTable : UuidTable("playback") {
     val token = text("token").uniqueIndex()
-    val user = reference("user_id", UserTable, onDelete = ReferenceOption.CASCADE)
+    val user = reference("user_id", UserTable, onDelete = ReferenceOption.CASCADE).nullable()
     val name = text("name")
     val createdAt = instant("created_at")
     val expiresAt = instant("expires_at")
@@ -52,7 +52,7 @@ class Playback(id: EntityID<Uuid>) : UuidEntity(id) {
     var token by PlaybackTable.token
 
     @JsonProperty
-    var user by User referencedOn PlaybackTable.user
+    var user by User optionalReferencedOn PlaybackTable.user
 
     @JsonProperty
     var name by PlaybackTable.name
@@ -76,6 +76,6 @@ class Playback(id: EntityID<Uuid>) : UuidEntity(id) {
             }
 
     override fun toString(): String {
-        return "Playback(id=$id, token=$token, user=${user.id}, name=$name, createdAt=$createdAt, expiresAt=$expiresAt)"
+        return "Playback(id=$id, token=$token, user=${user?.id}, name=$name, createdAt=$createdAt, expiresAt=$expiresAt)"
     }
 }
