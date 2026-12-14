@@ -594,15 +594,22 @@ fun parseJson(text: String): JsonNode {
 }
 
 context(provider: Provider?)
-private fun valueFromJson(name: String, node: JsonNode, type: KType): Any? {
+private fun valueFromJson(
+    name: String,
+    node: JsonNode,
+    type: KType,
+    typeParameters: Map<KTypeParameter, KType>,
+): Any? {
+    val resolvedType = type.substituteTypeParameters(typeParameters)
+
     if (node is JsonNullNode) {
-        if (!type.isMarkedNullable) {
-            error("type $type is not nullable, but node '$name' is ${node::class}")
+        if (!resolvedType.isMarkedNullable) {
+            error("type $resolvedType is not nullable, but node '$name' is ${node::class}")
         }
         return null
     }
 
-    return when (val klass = type.classifier) {
+    return when (val klass = resolvedType.classifier) {
         Boolean::class -> when (node) {
             is JsonBooleanNode -> node.value
             else -> error("node '$name' (${node::class}) was expected to be ${JsonBooleanNode::class}")
@@ -637,11 +644,15 @@ private fun valueFromJson(name: String, node: JsonNode, type: KType): Any? {
         List::class,
         Set::class -> when (node) {
             is JsonArrayNode -> {
+                val elementType = resolvedType.arguments[0].type
+                    ?: error("cannot deserialize star-projected collection '$resolvedType'")
+
                 val values = node.mapIndexed { index, subnode ->
                     valueFromJson(
                         "$name[$index]",
                         subnode,
-                        type.arguments[0].type!!,
+                        elementType,
+                        typeParameters,
                     )
                 }
 
@@ -655,8 +666,19 @@ private fun valueFromJson(name: String, node: JsonNode, type: KType): Any? {
             else -> error("node '$name' (${node::class}) was expected to be ${JsonArrayNode::class}")
         }
 
+        is KTypeParameter -> error("unresolved type parameter '$klass' ($resolvedType) while deserializing '$name' (${node::class})")
+
         is KClass<*> if klass.hasAnnotation<JsonSerializable>() -> when (node) {
             is JsonObjectNode -> {
+                val resolvedTypeParameters = typeParameters +
+                        klass.typeParameters
+                            .zip(resolvedType.arguments)
+                            .mapNotNull { (parameter, argument) ->
+                                argument.type?.let {
+                                    parameter to it.substituteTypeParameters(typeParameters)
+                                }
+                            }
+
                 when (val constructor = klass.primaryConstructor) {
                     null -> {
                         val instance = klass.createInstance()
@@ -674,6 +696,7 @@ private fun valueFromJson(name: String, node: JsonNode, type: KType): Any? {
                                         "$name.$propertyName",
                                         subnode,
                                         property.returnType,
+                                        resolvedTypeParameters,
                                     )
                                 }
 
@@ -711,6 +734,7 @@ private fun valueFromJson(name: String, node: JsonNode, type: KType): Any? {
                                         "$name.$parameterName",
                                         subnode,
                                         parameter.type,
+                                        resolvedTypeParameters,
                                     )
                                 }
 
@@ -734,19 +758,24 @@ private fun valueFromJson(name: String, node: JsonNode, type: KType): Any? {
         else if (provider != null) -> {
             val src = node::class.starProjectedType
 
-            val convert = provider[src to type]
-                ?: error("conversion from node '$name' (${node::class}) to type '$type' is not implemented")
+            val convert = provider[src to resolvedType]
+                ?: error("conversion from node '$name' (${node::class}) to type '$resolvedType' is not implemented")
 
             convert(node)
         }
 
-        else -> error("conversion from node '$name' (${node::class}) to type '$type' is not implemented")
+        else -> error("conversion from node '$name' (${node::class}) to type '$resolvedType' is not implemented")
     }
 }
 
 context(_: Provider?)
 fun JsonNode.valueFromJson(type: KType): Any? {
-    return valueFromJson("<root>", this, type)
+    return valueFromJson(
+        "<root>",
+        this,
+        type,
+        emptyMap(),
+    )
 }
 
 context(_: Provider?)
@@ -866,4 +895,59 @@ inline fun <reified T : Any> Table.json(
             return to(value).toString()
         }
     })
+}
+
+private fun KType.substituteTypeParameters(
+    substitutions: Map<KTypeParameter, KType>,
+): KType {
+    return substituteTypeParameters(substitutions, mutableSetOf())
+}
+
+private fun KType.substituteTypeParameters(
+    substitutions: Map<KTypeParameter, KType>,
+    resolving: MutableSet<KTypeParameter>,
+): KType {
+    return when (val klass = classifier) {
+        is KTypeParameter -> {
+            val replacement = substitutions[klass]
+                ?: return this
+
+            if (!resolving.add(klass))
+                return this
+
+            try {
+                replacement
+                    .substituteTypeParameters(substitutions, resolving)
+                    .withNullability(replacement.isMarkedNullable || isMarkedNullable)
+            } finally {
+                resolving.remove(klass)
+            }
+        }
+
+        is KClass<*> -> {
+            if (arguments.isEmpty())
+                return this
+
+            val substitutedArguments = arguments.map { argument ->
+                when (val argumentType = argument.type) {
+                    null -> KTypeProjection.STAR
+                    else -> KTypeProjection(
+                        argument.variance,
+                        argumentType.substituteTypeParameters(
+                            substitutions,
+                            resolving,
+                        )
+                    )
+                }
+            }
+
+            klass.createType(
+                substitutedArguments,
+                isMarkedNullable,
+                annotations,
+            )
+        }
+
+        else -> this
+    }
 }
