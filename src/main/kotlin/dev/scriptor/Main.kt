@@ -206,7 +206,9 @@ fun main() {
         }
 
         val connection = DriverManager.getConnection(url)
-        connection.createStatement().use { it.execute("PRAGMA foreign_keys = ON") }
+        if (url.startsWith("jdbc:sqlite:")) {
+            connection.createStatement().use { it.execute("PRAGMA foreign_keys = ON") }
+        }
         connection
     })
 
