@@ -16,6 +16,10 @@ class ImplementationIdColumnType : ColumnType<ImplementationId>() {
             else -> error("unexpected value of type ${value::class}")
         }
     }
+
+    override fun notNullValueToDB(value: ImplementationId): Any {
+        return value.toString()
+    }
 }
 
 fun Table.implementationId(name: String): Column<ImplementationId> = registerColumn(name, ImplementationIdColumnType())

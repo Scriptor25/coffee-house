@@ -16,6 +16,10 @@ class FilterIdColumnType : ColumnType<FilterId>() {
             else -> error("unexpected value of type ${value::class}")
         }
     }
+
+    override fun notNullValueToDB(value: FilterId): Any {
+        return value.toString()
+    }
 }
 
 fun Table.filterId(name: String): Column<FilterId> = registerColumn(name, FilterIdColumnType())

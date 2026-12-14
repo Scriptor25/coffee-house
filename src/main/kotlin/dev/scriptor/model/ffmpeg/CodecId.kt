@@ -16,6 +16,10 @@ class CodecIdColumnType : ColumnType<CodecId>() {
             else -> error("unexpected value of type ${value::class}")
         }
     }
+
+    override fun notNullValueToDB(value: CodecId): Any {
+        return value.toString()
+    }
 }
 
 fun Table.codecId(name: String): Column<CodecId> = registerColumn(name, CodecIdColumnType())

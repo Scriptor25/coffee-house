@@ -13,6 +13,7 @@ import java.nio.file.Path
 import java.sql.Timestamp
 import kotlin.io.path.Path
 import kotlin.time.Instant
+import kotlin.time.toJavaInstant
 import kotlin.time.toKotlinInstant
 import kotlin.uuid.Uuid
 
@@ -29,6 +30,10 @@ fun Table.instant(name: String): Column<Instant> = registerColumn(
             is String -> Instant.parse(value)
             else -> error("unexpected value of type ${value::class}")
         }
+
+        override fun notNullValueToDB(value: Instant): Any {
+            return Timestamp.from(value.toJavaInstant())
+        }
     },
 )
 
@@ -43,6 +48,10 @@ fun Table.path(name: String): Column<Path> = registerColumn(
             is Path -> value
             is String -> Path(value)
             else -> error("unexpected value of type ${value::class}")
+        }
+
+        override fun notNullValueToDB(value: Path): Any {
+            return value.toString()
         }
     },
 )

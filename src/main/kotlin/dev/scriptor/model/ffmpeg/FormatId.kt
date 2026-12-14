@@ -16,6 +16,10 @@ class FormatIdColumnType : ColumnType<FormatId>() {
             else -> error("unexpected value of type ${value::class}")
         }
     }
+
+    override fun notNullValueToDB(value: FormatId): Any {
+        return value.toString()
+    }
 }
 
 fun Table.formatId(name: String): Column<FormatId> = registerColumn(name, FormatIdColumnType())
