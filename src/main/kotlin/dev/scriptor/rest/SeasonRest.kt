@@ -2,7 +2,7 @@ package dev.scriptor.rest
 
 import dev.scriptor.context.PlaybackContext
 import dev.scriptor.model.OffsetLimitBody
-import dev.scriptor.model.PlaybackItem
+import dev.scriptor.model.playback.PlaybackItem
 import dev.scriptor.model.show.Episode
 import dev.scriptor.model.show.Season
 import dev.scriptor.server.NotFoundSignal
@@ -43,11 +43,7 @@ class SeasonRest {
         val season = sharedDb { Season.findById(id) }
             ?: throw NotFoundSignal()
 
-        val items = sharedDb {
-            season.episodes.map {
-                PlaybackItem(it.media.id.value, it.title)
-            }
-        }
+        val items = sharedDb { season.episodes.map { PlaybackItem(it.media.id.value, it.title) } }
 
         return context.createPlayback(
             principal.id,

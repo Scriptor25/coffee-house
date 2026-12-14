@@ -1,8 +1,14 @@
 package dev.scriptor.context
 
-import dev.scriptor.model.Playback
-import dev.scriptor.model.PlaybackItem
+import dev.scriptor.model.playback.Playback
+import dev.scriptor.model.playback.PlaybackItem
+import dev.scriptor.model.playback.PlaybackMediaTable
+import dev.scriptor.model.playback.PlaybackTable
+import dev.scriptor.model.user.User
 import dev.scriptor.server.jvm.annotation.Context
+import dev.scriptor.sharedDb
+import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.jdbc.batchInsert
 import java.security.SecureRandom
 import java.time.Duration.ofHours
 import kotlin.io.encoding.Base64
@@ -16,13 +22,13 @@ class PlaybackContext {
     private val random = SecureRandom()
     private val base64 = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT_OPTIONAL)
 
-    private val map = mutableMapOf<String, Playback>()
-
     fun createPlayback(
         userId: Uuid,
         name: String,
         items: List<PlaybackItem>,
     ): String {
+        val user = sharedDb { User[userId] }
+
         val createdAt = Clock.System.now()
         val expiresAt = createdAt + ofHours(24).toKotlinDuration()
 
@@ -31,52 +37,66 @@ class PlaybackContext {
             random.nextBytes(bytes)
 
             val token = base64.encode(bytes)
-            if (token in map) continue
+            if (!sharedDb { Playback.find { PlaybackTable.token eq token }.empty() })
+                continue
 
-            map[token] = Playback(
-                userId,
-                name,
-                items,
-                createdAt,
-                expiresAt,
-            )
+            sharedDb {
+                val playback = Playback.new {
+                    this.user = user
+                    this.name = name
+                    this.createdAt = createdAt
+                    this.expiresAt = expiresAt
+                }
+
+                PlaybackMediaTable.batchInsert(items) { item ->
+                    this[PlaybackMediaTable.playback] = playback.id
+                    this[PlaybackMediaTable.media] = item.id
+                    this[PlaybackMediaTable.title] = item.title
+                }
+            }
 
             return token
         }
     }
 
     fun getPlayback(token: String): Playback? {
-        val playback = map[token]
-            ?: return null
-
         val instant = Clock.System.now()
 
-        val delta = playback.expiresAt - instant
-        if (delta.isNegative()) {
-            map.remove(token)
-            return null
-        }
+        return sharedDb {
+            when (val playback = Playback.find { PlaybackTable.token eq token }.singleOrNull()) {
+                null -> null
 
-        return playback
+                else if (playback.expiresAt - instant).isNegative() -> {
+                    playback.delete()
+                    null
+                }
+
+                else -> playback
+            }
+        }
     }
 
-    fun deletePlayback(token: String): Playback? {
-        return map.remove(token)
+    fun deletePlayback(token: String): Boolean {
+        return sharedDb {
+            when (val playback = Playback.find { PlaybackTable.token eq token }.singleOrNull()) {
+                null -> false
+                else -> {
+                    playback.delete()
+                    true
+                }
+            }
+        }
     }
 
     fun cleanup() {
         val instant = Clock.System.now()
 
-        val expired = mutableListOf<String>()
-        for ((key, value) in map) {
-            val delta = value.expiresAt - instant
-            if (delta.isNegative()) {
-                expired.add(key)
-            }
-        }
-
-        for (key in expired) {
-            map.remove(key)
+        sharedDb {
+            Playback
+                .all()
+                .forUpdate()
+                .filter { (it.expiresAt - instant).isNegative() }
+                .forEach { it.delete() }
         }
     }
 }

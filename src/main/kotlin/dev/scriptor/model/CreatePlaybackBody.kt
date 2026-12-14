@@ -2,6 +2,7 @@ package dev.scriptor.model
 
 import dev.scriptor.JsonProperty
 import dev.scriptor.JsonSerializable
+import dev.scriptor.model.playback.PlaybackItem
 
 @JsonSerializable
 data class CreatePlaybackBody(

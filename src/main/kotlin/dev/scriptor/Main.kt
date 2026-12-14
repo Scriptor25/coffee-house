@@ -9,6 +9,8 @@ import dev.scriptor.model.media.*
 import dev.scriptor.model.movie.MovieMediaTable
 import dev.scriptor.model.movie.MovieTable
 import dev.scriptor.model.other.OtherTable
+import dev.scriptor.model.playback.PlaybackMediaTable
+import dev.scriptor.model.playback.PlaybackTable
 import dev.scriptor.model.show.*
 import dev.scriptor.model.user.User
 import dev.scriptor.model.user.UserRole
@@ -235,6 +237,9 @@ fun main() {
             ChapterTable,
 
             UserTable,
+
+            PlaybackTable,
+            PlaybackMediaTable,
 
             MovieTable,
             MovieMediaTable,

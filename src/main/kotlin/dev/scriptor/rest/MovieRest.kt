@@ -2,9 +2,9 @@ package dev.scriptor.rest
 
 import dev.scriptor.context.PlaybackContext
 import dev.scriptor.model.OffsetLimitBody
-import dev.scriptor.model.PlaybackItem
 import dev.scriptor.model.movie.Movie
 import dev.scriptor.model.movie.MovieTable
+import dev.scriptor.model.playback.PlaybackItem
 import dev.scriptor.server.NotFoundSignal
 import dev.scriptor.server.jvm.annotation.*
 import dev.scriptor.server.security.Principal
@@ -40,11 +40,7 @@ class MovieRest {
         val movie = sharedDb { Movie.findById(id) }
             ?: throw NotFoundSignal()
 
-        val items = sharedDb {
-            movie.items.map {
-                PlaybackItem(it.id.value, it.title)
-            }
-        }
+        val items = sharedDb { movie.items.map { PlaybackItem(it.id.value, it.title) } }
 
         return context.createPlayback(
             principal.id,
@@ -59,11 +55,7 @@ class MovieRest {
         val movie = sharedDb { Movie.findById(id) }
             ?: throw NotFoundSignal()
 
-        val items = sharedDb {
-            movie.extra.map {
-                PlaybackItem(it.id.value, it.title)
-            }
-        }
+        val items = sharedDb { movie.extra.map { PlaybackItem(it.id.value, it.title) } }
 
         return context.createPlayback(
             principal.id,

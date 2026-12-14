@@ -1,7 +1,7 @@
 package dev.scriptor.rest
 
 import dev.scriptor.context.PlaybackContext
-import dev.scriptor.model.PlaybackItem
+import dev.scriptor.model.playback.PlaybackItem
 import dev.scriptor.model.show.Group
 import dev.scriptor.server.NotFoundSignal
 import dev.scriptor.server.jvm.annotation.Controller
@@ -20,11 +20,7 @@ class GroupRest {
         val group = sharedDb { Group.findById(id) }
             ?: throw NotFoundSignal()
 
-        val items = sharedDb {
-            group.episodes.map {
-                PlaybackItem(it.media.id.value, it.title)
-            }
-        }
+        val items = sharedDb { group.episodes.map { PlaybackItem(it.media.id.value, it.title) } }
 
         return context.createPlayback(
             principal.id,

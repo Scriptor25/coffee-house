@@ -63,12 +63,14 @@ class Movie(id: EntityID<Uuid>) : UuidEntity(id) {
     @JsonProperty
     var backdrop by MovieTable.backdrop
 
+    @JsonProperty
     val items
         get() = MovieMediaTable
             .selectAll()
             .where { (MovieMediaTable.movie eq id) and (MovieMediaTable.extra eq false) }
             .map { row -> Media[row[MovieMediaTable.media]] }
 
+    @JsonProperty
     val extra
         get() = MovieMediaTable
             .selectAll()

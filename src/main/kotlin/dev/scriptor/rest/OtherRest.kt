@@ -2,9 +2,9 @@ package dev.scriptor.rest
 
 import dev.scriptor.context.PlaybackContext
 import dev.scriptor.model.OffsetLimitBody
-import dev.scriptor.model.PlaybackItem
 import dev.scriptor.model.other.Other
 import dev.scriptor.model.other.OtherTable
+import dev.scriptor.model.playback.PlaybackItem
 import dev.scriptor.server.NotFoundSignal
 import dev.scriptor.server.jvm.annotation.*
 import dev.scriptor.server.security.Principal
