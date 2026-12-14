@@ -19,7 +19,7 @@ import kotlin.uuid.Uuid
 @Context
 class SessionContext {
 
-    private fun generateToken(id: Uuid, instant: Instant): Jwt {
+    private fun generateToken(id: Uuid, instant: Instant, secret: String?): Jwt {
 
         val expires = instant + ofMinutes(60).toKotlinDuration()
 
@@ -34,7 +34,7 @@ class SessionContext {
                 aud = "coffee-house",
                 iss = "dev.scriptor.coffee-house", // TODO: change to application domain
             ),
-            "hello-world-secret", // TODO: change to something more secure
+            secret,
         )
     }
 
@@ -42,6 +42,7 @@ class SessionContext {
     fun createSession(username: String, password: String, instant: Instant = Clock.System.now()): Jwt? {
         val defaultUsername: String? = provider["username"]
         val defaultPassword: String? = provider["password"]
+        val secret: String? = provider["jwt-token"]
 
         val id: Uuid
         if (defaultUsername != null && defaultPassword != null && username == defaultUsername) {
@@ -65,10 +66,13 @@ class SessionContext {
             }
         }
 
-        return generateToken(id, instant)
+        return generateToken(id, instant, secret)
     }
 
+    context(provider: Provider)
     fun renewSession(principal: Principal, instant: Instant = Clock.System.now()): Jwt {
-        return generateToken(principal.id, instant)
+        val secret: String? = provider["jwt-token"]
+        
+        return generateToken(principal.id, instant, secret)
     }
 }

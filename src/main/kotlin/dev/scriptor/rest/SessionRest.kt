@@ -20,7 +20,7 @@ class SessionRest {
 
     @RequireAuth
     @Get("/renew", "text/plain")
-    context(principal: Principal, sessions: SessionContext)
+    context(_: Provider, principal: Principal, sessions: SessionContext)
     fun renewSession(): Jwt {
         return sessions.renewSession(principal)
     }

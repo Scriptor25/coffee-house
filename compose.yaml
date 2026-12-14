@@ -18,8 +18,9 @@ services:
       CACHE: "/cache"
       USERNAME: "root"
       PASSWORD: "root"
+      JWT_SECRET: "hello_world_secret_key"
       TRANSCODING: "false"
-      TMDB_TOKEN: ${TMDB_TOKEN}
+      TMDB_SECRET: ${TMDB_SECRET}
 
     devices:
       - /dev/dri:/dev/dri

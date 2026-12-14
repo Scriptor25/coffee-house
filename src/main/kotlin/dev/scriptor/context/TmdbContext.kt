@@ -1114,8 +1114,8 @@ class TmdbContext {
             return cache[uri] as? T
         }
 
-        val token: String = provider["tmdb-token"]
-            ?: error("missing tmdb-token")
+        val token: String = provider["tmdb-secret"]
+            ?: error("missing tmdb-secret")
 
         val client = HttpClient.newHttpClient()
         val request = HttpRequest.newBuilder()

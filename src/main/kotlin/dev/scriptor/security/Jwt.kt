@@ -160,9 +160,13 @@ data class Jwt(
         }
     }
 
-    fun verify(secret: String): Boolean {
+    fun verify(secret: String?): Boolean {
         if (signature == null) {
-            return false
+            return secret == null
+        }
+
+        if (secret == null) {
+            return false;
         }
 
         val sig = sign(

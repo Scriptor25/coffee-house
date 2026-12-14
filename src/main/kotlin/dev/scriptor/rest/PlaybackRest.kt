@@ -73,10 +73,7 @@ class PlaybackRest {
 
     @RequireAuth
     @Post("/", "application/json", "text/plain")
-    context(
-        principal: Principal,
-        context: PlaybackContext,
-    )
+    context(principal: Principal, context: PlaybackContext)
     fun createPlayback(@Body body: CreatePlaybackBody): String {
         val id = principal.id
 

@@ -41,6 +41,7 @@ data class HeaderAuthenticator(
     val log: Logger,
     val defaultUsername: String?,
     val defaultPassword: String?,
+    val secret: String?,
 ) : Authenticator {
 
     override fun authenticate(request: Request): Principal? {
@@ -72,8 +73,7 @@ data class HeaderAuthenticator(
             return null
         }
 
-        // TODO: change to something more secure
-        if (!jwt.verify("hello-world-secret")) {
+        if (!jwt.verify(secret)) {
             return null
         }
 
@@ -125,6 +125,8 @@ fun main() {
     val defaultUsername = env["USERNAME"]
     val defaultPassword = env["PASSWORD"]
 
+    val jwtSecret = env["JWT_SECRET"]
+
     val transcodingEnable = env["TRANSCODING"].toBoolean()
     val transcodingDevice = env["TRANSCODING_DEVICE"]
 
@@ -135,7 +137,7 @@ fun main() {
     val ffmpeg = env["FFMPEG"] ?: "ffmpeg"
     val ffprobe = env["FFPROBE"] ?: "ffprobe"
 
-    val tmdbToken = env["TMDB_TOKEN"]
+    val tmdbSecret = env["TMDB_SECRET"]
 
     val locale = env["LOCALE"]
 
@@ -148,6 +150,8 @@ fun main() {
     provider["username"] = defaultUsername
     provider["password"] = defaultPassword
 
+    provider["jwt-secret"] = jwtSecret
+
     provider["transcoding-enable"] = transcodingEnable
     provider["transcoding-device"] = transcodingDevice
 
@@ -158,7 +162,7 @@ fun main() {
     provider["ffmpeg"] = ffmpeg
     provider["ffprobe"] = ffprobe
 
-    provider["tmdb-token"] = tmdbToken
+    provider["tmdb-secret"] = tmdbSecret
 
     provider["locale"] = locale
 
@@ -248,6 +252,7 @@ fun main() {
             log,
             defaultUsername,
             defaultPassword,
+            jwtSecret,
         )
     }
 
