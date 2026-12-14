@@ -31,12 +31,13 @@ class PlaybackRest {
         val playback = context.getPlayback(token)
             ?: throw NotFoundSignal()
 
-        if (index !in playback.items.indices) {
+        val items = sharedDb { playback.items }
+        if (index !in items.indices) {
             throw NotFoundSignal()
         }
 
         return sharedDb {
-            Media.findById(playback.items[index].id)
+            Media.findById(items[index].id)
         } ?: throw NotFoundSignal()
     }
 
