@@ -27,6 +27,7 @@ fun Table.instant(name: String): Column<Instant> = registerColumn(
         override fun valueFromDB(value: Any): Instant? = when (value) {
             is Instant -> value
             is Timestamp -> value.toInstant().toKotlinInstant()
+            is Long -> Instant.fromEpochMilliseconds(value)
             is String -> Instant.parse(value)
             else -> error("unexpected value of type ${value::class}")
         }
