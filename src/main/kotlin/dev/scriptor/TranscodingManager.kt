@@ -6,10 +6,7 @@ import dev.scriptor.encoder.video.VideoEncoder
 import dev.scriptor.model.Transcoding
 import dev.scriptor.model.TranscodingState
 import dev.scriptor.model.TranscodingTable
-import dev.scriptor.model.ffmpeg.Capabilities
-import dev.scriptor.model.ffmpeg.Codec
-import dev.scriptor.model.ffmpeg.Device
-import dev.scriptor.model.ffmpeg.DeviceBackend
+import dev.scriptor.model.ffmpeg.*
 import dev.scriptor.model.media.Media
 import dev.scriptor.model.media.VideoTrack
 import org.jetbrains.exposed.v1.core.eq
@@ -159,7 +156,7 @@ class TranscodingManager(
         lateinit var variants: List<Variant>
         lateinit var pipeline: Pipeline
 
-        val video = db { media.video.firstOrNull { it.index == 0 } }
+        val video = sharedDb { media.video.firstOrNull { it.index == 0 } }
 
         when (video) {
             null -> {
@@ -176,10 +173,10 @@ class TranscodingManager(
                 })
             }
 
-            else -> db {
+            else -> localDb {
                 variants = variants(video)
 
-                val input = video.codec
+                val input = Codec[CodecId(video.codec)]
                 val output = Codec[requirements.video]
 
                 val decodeDevices = Capabilities.getDevicesForDecoding(input)
@@ -235,12 +232,12 @@ class TranscodingManager(
         val key = media.id.value
         val now = Clock.System.now()
 
-        val entry = db {
+        val entry = localDb {
             Transcoding
-                .find(TranscodingTable.media eq media.id)
+                .find(TranscodingTable.media eq media.id.value)
                 .firstOrNull()
                 ?: Transcoding.new {
-                    this.media = media
+                    this.media = media.id.value
                     this.path = base / key.toString()
                     this.state = TranscodingState.CREATED
                     this.access = now
@@ -253,7 +250,7 @@ class TranscodingManager(
                     TranscodingState.FINISHED -> CachedTranscodingTask(media, entry.path)
                     TranscodingState.CREATED -> createNewTranscodingTask(media, entry.path)
                     else -> {
-                        db {
+                        localDb {
                             entry.state = TranscodingState.CREATED
                             entry.access = now
                         }
@@ -265,12 +262,12 @@ class TranscodingManager(
 
             else -> {
                 when (task) {
-                    is NewTranscodingTask -> db {
+                    is NewTranscodingTask -> localDb {
                         entry.state = task.state
                         entry.access = now
                     }
 
-                    is CachedTranscodingTask -> db {
+                    is CachedTranscodingTask -> localDb {
                         entry.access = now
                     }
                 }
@@ -284,7 +281,7 @@ class TranscodingManager(
     fun cleanup() {
         val now = Clock.System.now()
 
-        val entries = db {
+        val entries = localDb {
             Transcoding
                 .all()
                 .filter { it.media == null || (now - it.access).inWholeHours > 12 }
@@ -293,7 +290,7 @@ class TranscodingManager(
 
         for (entry in entries) {
             entry.path.deleteRecursively()
-            db { entry.delete() }
+            localDb { entry.delete() }
         }
     }
 }

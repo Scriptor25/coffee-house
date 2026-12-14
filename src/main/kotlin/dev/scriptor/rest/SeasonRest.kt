@@ -1,7 +1,6 @@
 package dev.scriptor.rest
 
 import dev.scriptor.context.PlaybackContext
-import dev.scriptor.db
 import dev.scriptor.model.OffsetLimitBody
 import dev.scriptor.model.PlaybackItem
 import dev.scriptor.model.show.Episode
@@ -9,6 +8,7 @@ import dev.scriptor.model.show.Season
 import dev.scriptor.server.NotFoundSignal
 import dev.scriptor.server.jvm.annotation.*
 import dev.scriptor.server.security.Principal
+import dev.scriptor.sharedDb
 import kotlin.uuid.Uuid
 
 @RequireAuth
@@ -17,7 +17,7 @@ class SeasonRest {
 
     @Get("/[id]", "application/json")
     fun getSeason(@PathParameter id: Uuid): Season {
-        return db { Season.findById(id) }
+        return sharedDb { Season.findById(id) }
             ?: throw NotFoundSignal()
     }
 
@@ -26,10 +26,10 @@ class SeasonRest {
         @PathParameter id: Uuid,
         @Body body: OffsetLimitBody = OffsetLimitBody(),
     ): List<Episode> {
-        val season = db { Season.findById(id) }
+        val season = sharedDb { Season.findById(id) }
             ?: throw NotFoundSignal()
 
-        return db {
+        return sharedDb {
             season.episodes
                 .offset(body.offset)
                 .limit(body.limit)
@@ -40,10 +40,10 @@ class SeasonRest {
     @Post("/[id]/playback", "*/*", "text/plain")
     context(principal: Principal, context: PlaybackContext)
     fun createSeasonPlayback(@PathParameter id: Uuid): String {
-        val season = db { Season.findById(id) }
+        val season = sharedDb { Season.findById(id) }
             ?: throw NotFoundSignal()
 
-        val items = db {
+        val items = sharedDb {
             season.episodes.map {
                 PlaybackItem(it.media.id.value, it.title)
             }

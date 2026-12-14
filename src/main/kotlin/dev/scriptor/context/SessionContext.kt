@@ -1,6 +1,5 @@
 package dev.scriptor.context
 
-import dev.scriptor.db
 import dev.scriptor.model.user.User
 import dev.scriptor.model.user.UserTable
 import dev.scriptor.security.Jwt
@@ -9,6 +8,7 @@ import dev.scriptor.security.JwtPayload
 import dev.scriptor.server.Provider
 import dev.scriptor.server.jvm.annotation.Context
 import dev.scriptor.server.security.Principal
+import dev.scriptor.sharedDb
 import org.jetbrains.exposed.v1.core.eq
 import java.time.Duration.ofMinutes
 import kotlin.time.Clock
@@ -52,7 +52,7 @@ class SessionContext {
                 return null
             }
         } else {
-            val user = db {
+            val user = sharedDb {
                 User
                     .find { UserTable.name eq username }
                     .firstOrNull()
@@ -72,7 +72,7 @@ class SessionContext {
     context(provider: Provider)
     fun renewSession(principal: Principal, instant: Instant = Clock.System.now()): Jwt {
         val secret: String? = provider["jwt-secret"]
-        
+
         return generateToken(principal.id, instant, secret)
     }
 }

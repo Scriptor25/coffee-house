@@ -1,10 +1,7 @@
 package dev.scriptor.model
 
-import dev.scriptor.model.media.Media
-import dev.scriptor.model.media.MediaTable
 import dev.scriptor.model.media.instant
 import dev.scriptor.model.media.path
-import org.jetbrains.exposed.v1.core.ReferenceOption
 import org.jetbrains.exposed.v1.core.dao.id.EntityID
 import org.jetbrains.exposed.v1.core.dao.id.UuidTable
 import org.jetbrains.exposed.v1.dao.UuidEntity
@@ -19,7 +16,7 @@ enum class TranscodingState {
 }
 
 object TranscodingTable : UuidTable("transcoding") {
-    val media = reference("media_id", MediaTable, onDelete = ReferenceOption.SET_NULL).nullable()
+    val media = uuid("media_id").nullable()
     val path = path("path")
     val state = enumeration("state", TranscodingState::class)
     val access = instant("access")
@@ -32,7 +29,7 @@ object TranscodingTable : UuidTable("transcoding") {
 class Transcoding(id: EntityID<Uuid>) : UuidEntity(id) {
     companion object : UuidEntityClass<Transcoding>(TranscodingTable)
 
-    var media by Media optionalReferencedOn TranscodingTable.media
+    var media by TranscodingTable.media
     var path by TranscodingTable.path
     var state by TranscodingTable.state
     var access by TranscodingTable.access

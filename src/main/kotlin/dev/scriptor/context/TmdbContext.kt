@@ -1089,6 +1089,11 @@ class TmdbContext {
     ): T? {
         val log: Logger = provider.get()
             ?: error("missing log")
+        val secret: String = provider["tmdb-secret"]
+            ?: run {
+                log.warning("missing tmdb-secret")
+                return null
+            }
 
         val params = params.toSortedMap()
 
@@ -1113,9 +1118,6 @@ class TmdbContext {
         if (uri in cache) {
             return cache[uri] as? T
         }
-
-        val secret: String = provider["tmdb-secret"]
-            ?: error("missing tmdb-secret")
 
         val client = HttpClient.newHttpClient()
         val request = HttpRequest.newBuilder()

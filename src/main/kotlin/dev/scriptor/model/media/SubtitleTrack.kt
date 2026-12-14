@@ -2,8 +2,6 @@ package dev.scriptor.model.media
 
 import dev.scriptor.JsonProperty
 import dev.scriptor.JsonSerializable
-import dev.scriptor.model.ffmpeg.Codec
-import dev.scriptor.model.ffmpeg.CodecTable
 import org.jetbrains.exposed.v1.core.ReferenceOption
 import org.jetbrains.exposed.v1.core.dao.id.EntityID
 import org.jetbrains.exposed.v1.core.dao.id.UuidTable
@@ -14,7 +12,7 @@ import kotlin.uuid.Uuid
 object SubtitleTrackTable : UuidTable("subtitle_track") {
     val media = reference("media_id", MediaTable, onDelete = ReferenceOption.CASCADE)
     val index = integer("index")
-    val codec = reference("codec_id", CodecTable, onDelete = ReferenceOption.CASCADE)
+    val codec = text("codec_id")
     val language = text("language").nullable()
     val title = text("title").nullable()
     val default = bool("default")
@@ -39,7 +37,7 @@ class SubtitleTrack(id: EntityID<Uuid>) : UuidEntity(id) {
     var index by SubtitleTrackTable.index
 
     @JsonProperty
-    var codec by Codec referencedOn SubtitleTrackTable.codec
+    var codec by SubtitleTrackTable.codec
 
     @JsonProperty
     var language by SubtitleTrackTable.language
@@ -54,6 +52,6 @@ class SubtitleTrack(id: EntityID<Uuid>) : UuidEntity(id) {
     var forced by SubtitleTrackTable.forced
 
     override fun toString(): String {
-        return "SubtitleTrack(id=$id, media=${media.id}, index=$index, codec=${codec.id}, language=$language, title=$title, default=$default, forced=$forced)"
+        return "SubtitleTrack(id=$id, media=${media.id}, index=$index, codec=${codec}, language=$language, title=$title, default=$default, forced=$forced)"
     }
 }

@@ -79,7 +79,7 @@ class Probe(
             .map(::DeviceId)
             .toSet()
 
-        val existing = db {
+        val existing = localDb {
             DeviceTable
                 .select(DeviceTable.id)
                 .map { it[DeviceTable.id].value }
@@ -113,7 +113,7 @@ class Probe(
             return null
         }
 
-        return db { Device.new(id) {} }
+        return localDb { Device.new(id) {} }
     }
 
     private fun probeFormats(): List<Format> {
@@ -251,7 +251,7 @@ class Probe(
     }
 
     private fun probeDeviceToDevice(devices: List<Device>) {
-        val existing = db {
+        val existing = localDb {
             DeviceToDeviceTable
                 .select(DeviceToDeviceTable.src, DeviceToDeviceTable.dst)
                 .map { it[DeviceToDeviceTable.src].value to it[DeviceToDeviceTable.dst].value }
@@ -269,7 +269,7 @@ class Probe(
 
         for ((src, dst) in combinations) {
             if (src == dst) {
-                db {
+                localDb {
                     DeviceToDevice.new {
                         this.src = Device[src]
                         this.dst = Device[dst]
@@ -283,7 +283,7 @@ class Probe(
 
             val data = probeDeviceToDevice(src, dst) ?: continue
 
-            db {
+            localDb {
                 DeviceToDevice.new {
                     this.src = Device[src]
                     this.dst = Device[dst]
@@ -391,7 +391,7 @@ class Probe(
         decodersMap: MutableMap<CodecId, Set<ImplementationId>>,
         encodersMap: MutableMap<CodecId, Set<ImplementationId>>,
     ) {
-        val existing = db {
+        val existing = localDb {
             CodecTable
                 .select(CodecTable.id)
                 .map { it[CodecTable.id].value }
@@ -427,7 +427,7 @@ class Probe(
             decodersMap[id] = decoders
             encodersMap[id] = encoders
 
-            db {
+            localDb {
                 Codec.new(id) {
                     this.type = type
                     this.supportsDecoding = flags[0] == 'D'
@@ -491,7 +491,7 @@ class Probe(
             parseSpaceSeparatedSequence(implementationSupportedChannelLayoutsRegex, result.stdout)
                 .toSet()
 
-        db {
+        localDb {
             implementation.kind = when {
                 "hardware" in generalCapabilities -> ImplementationKind.HARDWARE
                 "hybrid" in generalCapabilities -> ImplementationKind.HYBRID
@@ -530,7 +530,7 @@ class Probe(
         direction: ImplementationDirection,
         codecMap: Map<ImplementationId, CodecId>,
     ): List<Implementation> {
-        val existing = db {
+        val existing = localDb {
             ImplementationTable
                 .select(ImplementationTable.id)
                 .map { it[ImplementationTable.id].value }
@@ -563,7 +563,7 @@ class Probe(
             val supportDrawHorizontalBand = flags[4] == 'B'
             val supportDirectRendering = flags[5] == 'D'
 
-            result += db {
+            result += localDb {
                 val codec = if (codecId != null) Codec[codecId] else null
 
                 if (codec != null && codec.type != codecType) {
@@ -589,7 +589,7 @@ class Probe(
     private val formatLineRegex = """^\s*([IOHPB.]{5})\s+(\S+)\s+(\d+)\s+(\d+)\s+(\d(?:-\d)*)$""".toRegex()
 
     private fun parseFormats(text: String): List<Format> {
-        val existing = db {
+        val existing = localDb {
             FormatTable
                 .select(FormatTable.id)
                 .map { it[FormatTable.id].value }
@@ -616,7 +616,7 @@ class Probe(
             val paletted = flags[3] == 'P'
             val bitstream = flags[4] == 'B'
 
-            result += db {
+            result += localDb {
                 Format.new(id) {
                     this.components = bitDepths
                     this.bitsPerPixel = bitsPerPixel
@@ -635,7 +635,7 @@ class Probe(
     private val filterLineRegex = """^\s*([TS.]{2,3})\s+(\S+)\s+([AVN|\->]+)\s+(.+)$""".toRegex()
 
     private fun parseFilters(text: String): List<Filter> {
-        val existing = db {
+        val existing = localDb {
             FilterTable
                 .select(FilterTable.id)
                 .map { it[FilterTable.id].value }
@@ -654,7 +654,7 @@ class Probe(
             val id = FilterId(name)
             if (id in existing) continue
 
-            result += db {
+            result += localDb {
                 Filter.new(id) {
                     this.transform = transform
                     this.timelineSupport = flags[0] == 'T'

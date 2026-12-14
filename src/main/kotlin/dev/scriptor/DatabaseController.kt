@@ -6,7 +6,12 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Future
 import java.util.concurrent.LinkedBlockingQueue
 
-data object DatabaseController {
+class DatabaseController {
+
+    companion object {
+        val local = DatabaseController()
+        val shared = DatabaseController()
+    }
 
     private data class Task(
         val block: () -> Any?,
@@ -35,6 +40,10 @@ data object DatabaseController {
     }
 }
 
-fun <T> db(block: () -> T): T {
-    return DatabaseController.submit(block).get()
+fun <T> localDb(block: () -> T): T {
+    return DatabaseController.local.submit(block).get()
+}
+
+fun <T> sharedDb(block: () -> T): T {
+    return DatabaseController.shared.submit(block).get()
 }

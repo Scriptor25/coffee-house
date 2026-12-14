@@ -98,7 +98,7 @@ data class HeaderAuthenticator(
         val role = if (id == Uuid.NIL) {
             UserRole.ADMIN
         } else {
-            val user = db { User.findById(id) }
+            val user = sharedDb { User.findById(id) }
                 ?: return null
 
             user.role
@@ -141,6 +141,8 @@ fun main() {
 
     val locale = env["LOCALE"]
 
+    val sharedDatabaseUrl = env["DATABASE"]
+
     provider["host"] = host
     provider["port"] = port
 
@@ -171,24 +173,45 @@ fun main() {
 
     provider.set(log)
 
-    val databasePath = cache / "index.db"
-    databasePath.createParentDirectories()
+    val localDatabasePath = cache / "local.db"
+    localDatabasePath.createParentDirectories()
 
-    val database = Database.connect({
-        val connection = DriverManager.getConnection("jdbc:sqlite:$databasePath")
+    val localDatabase = Database.connect({
+        val connection = DriverManager.getConnection("jdbc:sqlite:$localDatabasePath")
         connection.createStatement().use { it.execute("PRAGMA foreign_keys = ON") }
         connection
     })
-    provider.set(database)
 
-    val databaseThread = Thread { DatabaseController.run(database) }
-    databaseThread.name = "database"
-    databaseThread.isDaemon = true
-    databaseThread.start()
+    val localDatabaseThread = Thread { DatabaseController.local.run(localDatabase) }
+    localDatabaseThread.name = "local-database"
+    localDatabaseThread.isDaemon = true
+    localDatabaseThread.start()
+
+    val sharedDatabase = Database.connect({
+        val url = when (sharedDatabaseUrl) {
+            null -> {
+                val sharedDatabasePath = cache / "shared.db"
+                sharedDatabasePath.createParentDirectories()
+
+                "jdbc:sqlite:$sharedDatabasePath"
+            }
+
+            else -> sharedDatabaseUrl
+        }
+
+        val connection = DriverManager.getConnection(url)
+        connection.createStatement().use { it.execute("PRAGMA foreign_keys = ON") }
+        connection
+    })
+
+    val sharedDatabaseThread = Thread { DatabaseController.shared.run(sharedDatabase) }
+    sharedDatabaseThread.name = "shared-database"
+    sharedDatabaseThread.isDaemon = true
+    sharedDatabaseThread.start()
 
     // TODO: drain database controller queue on shutdown
 
-    db {
+    localDb {
         SchemaUtils.create(
             DeviceTable,
             DeviceToDeviceTable,
@@ -199,6 +222,12 @@ fun main() {
             ImplementationDeviceTable,
             ImplementationFormatTable,
 
+            TranscodingTable,
+        )
+    }
+
+    sharedDb {
+        SchemaUtils.create(
             MediaTable,
             VideoTrackTable,
             AudioTrackTable,
@@ -219,8 +248,6 @@ fun main() {
             EpisodeGroupTable,
 
             OtherTable,
-
-            TranscodingTable,
         )
     }
 
@@ -314,7 +341,7 @@ fun scanFilesystem(root: Path) {
 
     log.info("found ${paths.size} files (${nodes.movies.size} movies, ${nodes.shows.size} shows, ${nodes.others.size} others)")
 
-    db {
+    sharedDb {
         Media
             .find { MediaTable.path notInList paths }
             .forEach { it.delete() }
@@ -322,9 +349,6 @@ fun scanFilesystem(root: Path) {
 
     context(provider) {
         getFileMetadata(paths)
-
-        val secret: String? = provider["tmdb-secret"]
-        if (secret != null)
-            getTmdbMetadata(nodes)
+        getTmdbMetadata(nodes)
     }
 }

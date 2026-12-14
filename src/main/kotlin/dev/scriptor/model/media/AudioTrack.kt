@@ -2,8 +2,6 @@ package dev.scriptor.model.media
 
 import dev.scriptor.JsonProperty
 import dev.scriptor.JsonSerializable
-import dev.scriptor.model.ffmpeg.Codec
-import dev.scriptor.model.ffmpeg.CodecTable
 import org.jetbrains.exposed.v1.core.ReferenceOption
 import org.jetbrains.exposed.v1.core.dao.id.EntityID
 import org.jetbrains.exposed.v1.core.dao.id.UuidTable
@@ -14,7 +12,7 @@ import kotlin.uuid.Uuid
 object AudioTrackTable : UuidTable("audio_track") {
     val media = reference("media_id", MediaTable, onDelete = ReferenceOption.CASCADE)
     val index = integer("index")
-    val codec = reference("codec_id", CodecTable, onDelete = ReferenceOption.CASCADE)
+    val codec = text("codec_id")
     val bitRate = long("bit_rate")
     val sampleRate = long("sample_rate")
     val channels = integer("channels")
@@ -42,7 +40,7 @@ class AudioTrack(id: EntityID<Uuid>) : UuidEntity(id) {
     var index by AudioTrackTable.index
 
     @JsonProperty
-    var codec by Codec referencedOn AudioTrackTable.codec
+    var codec by AudioTrackTable.codec
 
     @JsonProperty
     var bitRate by AudioTrackTable.bitRate
@@ -66,6 +64,6 @@ class AudioTrack(id: EntityID<Uuid>) : UuidEntity(id) {
     var forced by AudioTrackTable.forced
 
     override fun toString(): String {
-        return "AudioTrack(id=$id, media=${media.id}, index=$index, codec=${codec.id}, bitRate=$bitRate, sampleRate=$sampleRate, channels=$channels, language=$language, title=$title, default=$default)"
+        return "AudioTrack(id=$id, media=${media.id}, index=$index, codec=${codec}, bitRate=$bitRate, sampleRate=$sampleRate, channels=$channels, language=$language, title=$title, default=$default)"
     }
 }

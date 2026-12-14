@@ -3,7 +3,6 @@ package dev.scriptor.rest
 import dev.scriptor.JsonArrayNode
 import dev.scriptor.TranscodingManager
 import dev.scriptor.context.PlaybackContext
-import dev.scriptor.db
 import dev.scriptor.jsonOf
 import dev.scriptor.model.CreatePlaybackBody
 import dev.scriptor.model.RangeHeader
@@ -17,6 +16,7 @@ import dev.scriptor.server.jvm.annotation.*
 import dev.scriptor.server.result.ChannelResult
 import dev.scriptor.server.result.Result
 import dev.scriptor.server.security.Principal
+import dev.scriptor.sharedDb
 import java.nio.channels.FileChannel
 import java.nio.file.Path
 import java.util.logging.Logger
@@ -35,7 +35,7 @@ class PlaybackRest {
             throw NotFoundSignal()
         }
 
-        return db {
+        return sharedDb {
             Media.findById(playback.items[index].id)
         } ?: throw NotFoundSignal()
     }
@@ -89,7 +89,7 @@ class PlaybackRest {
         val playback = context.getPlayback(token)
             ?: throw NotFoundSignal()
 
-        val items = db {
+        val items = sharedDb {
             playback.items.mapNotNull {
                 when (val value = Media.findById(it.id)) {
                     null -> null
@@ -195,7 +195,7 @@ class PlaybackRest {
     ): JsonArrayNode {
         val item = item(token, index)
 
-        val chapters = db { item.chapters.toList() }
+        val chapters = sharedDb { item.chapters.toList() }
 
         return jsonOf(
             *chapters

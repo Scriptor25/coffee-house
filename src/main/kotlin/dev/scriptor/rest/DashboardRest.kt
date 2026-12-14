@@ -2,7 +2,6 @@ package dev.scriptor.rest
 
 import dev.scriptor.component.*
 import dev.scriptor.context.SessionContext
-import dev.scriptor.db
 import dev.scriptor.jsonArray
 import dev.scriptor.jsonObject
 import dev.scriptor.jsonOf
@@ -20,6 +19,7 @@ import dev.scriptor.server.result.Result
 import dev.scriptor.server.result.StreamResult
 import dev.scriptor.server.result.StringResult
 import dev.scriptor.server.security.Principal
+import dev.scriptor.sharedDb
 import dev.scriptor.ui.Bundle
 import dev.scriptor.ui.bundle
 import dev.scriptor.ui.component
@@ -314,7 +314,7 @@ class DashboardRest {
     @Get("/", "text/html")
     context(principal: Principal)
     fun getDashboardPage(): Result {
-        val movies = db {
+        val movies = sharedDb {
             Movie
                 .all()
                 .orderBy(MovieTable.title to SortOrder.ASC)
@@ -322,7 +322,7 @@ class DashboardRest {
                 .toList()
         }
 
-        val shows = db {
+        val shows = sharedDb {
             Show
                 .all()
                 .orderBy(ShowTable.title to SortOrder.ASC)
@@ -330,7 +330,7 @@ class DashboardRest {
                 .toList()
         }
 
-        val others = db {
+        val others = sharedDb {
             Other
                 .all()
                 .orderBy(OtherTable.title to SortOrder.ASC)
@@ -338,7 +338,7 @@ class DashboardRest {
                 .toList()
         }
 
-        val user = db { User.findById(principal.id) }
+        val user = sharedDb { User.findById(principal.id) }
 
         return bundle {
             html {
@@ -516,6 +516,7 @@ class DashboardRest {
                                         name = "username"
                                         autoComplete = "username"
                                         required = true
+                                        placeholder = "Username"
                                     }
                                 }
                                 label {
@@ -525,6 +526,7 @@ class DashboardRest {
                                         name = "password"
                                         autoComplete = "current-password"
                                         required = true
+                                        placeholder = "Password"
                                     }
                                 }
                             }
@@ -541,22 +543,55 @@ class DashboardRest {
                     display = CssDisplay.FLEX
                     flexDirection = CssFlexDirection.COLUMN
                     flexWrap = CssFlexWrap.NOWRAP
-                    alignItems = CssAlignItems.FLEX_START
+                    alignItems = CssAlignItems.STRETCH
                     justifyContent = CssJustifyContent.FLEX_START
+                    gap = "10px"
                 }
 
                 define(".set") {
                     display = CssDisplay.GRID
-                    gridTemplate = """
-                            "a b"
-                            "a b"
-                            "c c"
-                        """.trimIndent()
+                    gridTemplateColumns = "auto 1fr"
                     gap = "10px"
                     alignItems = CssAlignItems.CENTER
 
+                    maxWidth = "500px"
+
                     define("label") {
                         display = CssDisplay.CONTENTS
+
+                        define("input") {
+                            minWidth = "0"
+                            maxWidth = "100%"
+                            width = "auto"
+                        }
+                    }
+                }
+
+                define("button") {
+                    marginRight = "auto"
+                }
+
+                define("@media(max-width: 767px)") {
+                    define(".set") {
+                        display = CssDisplay.FLEX
+                        flexDirection = CssFlexDirection.COLUMN
+                        flexWrap = CssFlexWrap.NOWRAP
+                        alignItems = CssAlignItems.STRETCH
+                        justifyContent = CssJustifyContent.FLEX_START
+
+                        width = "100%"
+
+                        define("label") {
+                            display = CssDisplay.FLEX
+                            flexDirection = CssFlexDirection.COLUMN
+                            flexWrap = CssFlexWrap.NOWRAP
+                            alignItems = CssAlignItems.STRETCH
+                            justifyContent = CssJustifyContent.FLEX_START
+
+                            define("span") {
+                                display = CssDisplay.NONE
+                            }
+                        }
                     }
                 }
             }
@@ -565,7 +600,7 @@ class DashboardRest {
 
     @Get("/movie", "text/html")
     fun getMovieListPage(): Result {
-        val movies = db {
+        val movies = sharedDb {
             Movie
                 .all()
                 .orderBy(MovieTable.title to SortOrder.ASC)
@@ -615,7 +650,7 @@ class DashboardRest {
 
     @Get("/movie/[id]", "text/html")
     fun getMovieDetailPage(@PathParameter id: Uuid): Result {
-        val movie = db { Movie.findById(id) }
+        val movie = sharedDb { Movie.findById(id) }
             ?: throw NotFoundSignal()
 
         return bundle {
@@ -746,7 +781,7 @@ class DashboardRest {
 
     @Get("/show", "text/html")
     fun getShowListPage(): Result {
-        val shows = db {
+        val shows = sharedDb {
             Show
                 .all()
                 .orderBy(ShowTable.title to SortOrder.ASC)
@@ -799,10 +834,10 @@ class DashboardRest {
         @PathParameter id: Uuid,
         @QueryParameter view: String? = null,
     ): Result {
-        val show = db { Show.findById(id) }
+        val show = sharedDb { Show.findById(id) }
             ?: throw NotFoundSignal()
 
-        val viewGroup = view?.let { Uuid.parseOrNull(it) }?.let { db { ParentGroup.findById(it) } }
+        val viewGroup = view?.let { Uuid.parseOrNull(it) }?.let { sharedDb { ParentGroup.findById(it) } }
         if (viewGroup == null && view != null) {
             throw FoundSignal(
                 ParameterList(
@@ -811,12 +846,12 @@ class DashboardRest {
             )
         }
 
-        val groups = db {
+        val groups = sharedDb {
             show.groups.toList()
         }
 
         val items = when (viewGroup) {
-            null -> db {
+            null -> sharedDb {
                 val seasons = show.seasons
 
                 seasons.map {
@@ -834,7 +869,7 @@ class DashboardRest {
                 }
             }
 
-            else -> db {
+            else -> sharedDb {
                 val groups = viewGroup.groups.filter { !it.episodes.empty() }
 
                 groups.map {
@@ -1024,11 +1059,11 @@ class DashboardRest {
 
     @Get("/season/[id]", "text/html")
     fun getSeasonDetailPage(@PathParameter id: Uuid): Result {
-        val season = db { Season.findById(id) }
+        val season = sharedDb { Season.findById(id) }
             ?: throw NotFoundSignal()
 
-        val show = db { season.show }
-        val episodes = db { season.episodes.toList() }
+        val show = sharedDb { season.show }
+        val episodes = sharedDb { season.episodes.toList() }
 
         return bundle {
             html {
@@ -1144,12 +1179,12 @@ class DashboardRest {
 
     @Get("/group/[id]", "text/html")
     fun getGroupDetailPage(@PathParameter id: Uuid): Result {
-        val group = db { Group.findById(id) }
+        val group = sharedDb { Group.findById(id) }
             ?: throw NotFoundSignal()
 
-        val show = db { group.parent.show }
-        val parent = db { group.parent }
-        val episodes = db { group.episodes.toList() }
+        val show = sharedDb { group.parent.show }
+        val parent = sharedDb { group.parent }
+        val episodes = sharedDb { group.episodes.toList() }
 
         return bundle {
             html {
@@ -1237,11 +1272,11 @@ class DashboardRest {
 
     @Get("/episode/[id]", "text/html")
     fun getEpisodeDetailPage(@PathParameter id: Uuid): Result {
-        val episode = db { Episode.findById(id) }
+        val episode = sharedDb { Episode.findById(id) }
             ?: throw NotFoundSignal()
 
-        val season = db { episode.season }
-        val show = db { season.show }
+        val season = sharedDb { episode.season }
+        val show = sharedDb { season.show }
 
         return bundle {
             html {
@@ -1343,7 +1378,7 @@ class DashboardRest {
 
     @Get("/other", "text/html")
     fun getOtherListPage(): Result {
-        val others = db {
+        val others = sharedDb {
             Other
                 .all()
                 .orderBy(OtherTable.title to SortOrder.ASC)
@@ -1386,7 +1421,7 @@ class DashboardRest {
 
     @Get("/other/[id]", "text/html")
     fun getOtherDetailPage(@PathParameter id: Uuid): Result {
-        val other = db { Other.findById(id) }
+        val other = sharedDb { Other.findById(id) }
             ?: throw NotFoundSignal()
 
         return bundle {

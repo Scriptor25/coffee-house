@@ -1,7 +1,5 @@
 package dev.scriptor
 
-import dev.scriptor.model.ffmpeg.Codec
-import dev.scriptor.model.ffmpeg.CodecId
 import dev.scriptor.model.media.*
 import dev.scriptor.server.Provider
 import org.jetbrains.exposed.v1.jdbc.select
@@ -149,7 +147,7 @@ fun getFileMetadata(path: Path) {
 
     val value = process.waitFor()
     if (value != 0) {
-        db {
+        sharedDb {
             Media.new {
                 this.path = path
                 this.size = 0
@@ -170,7 +168,7 @@ fun getFileMetadata(path: Path) {
     val duration = node.format.duration.toDouble()
     val title = /* node.format.tags.title ?: */path.nameWithoutExtension
 
-    val media = db {
+    val media = sharedDb {
         Media.new {
             this.path = path
             this.size = size
@@ -204,11 +202,11 @@ fun getFileMetadata(path: Path) {
 
                 val default = stream.disposition.default?.toInt() == 1
 
-                db {
+                sharedDb {
                     VideoTrack.new {
                         this.media = media
                         this.index = index
-                        this.codec = Codec[CodecId(codec)]
+                        this.codec = codec
                         this.width = width!!
                         this.height = height!!
                         this.bitRate = if (bitRate == 0L)
@@ -237,11 +235,11 @@ fun getFileMetadata(path: Path) {
                 val default = stream.disposition.default?.toInt() == 1
                 val forced = stream.disposition.forced?.toInt() == 1
 
-                db {
+                sharedDb {
                     AudioTrack.new {
                         this.media = media
                         this.index = index
-                        this.codec = Codec[CodecId(codec)]
+                        this.codec = codec
                         this.bitRate = bitRate
                         this.sampleRate = sampleRate!!
                         this.channels = channels!!
@@ -262,11 +260,11 @@ fun getFileMetadata(path: Path) {
                 val default = stream.disposition.default?.toInt() == 1
                 val forced = stream.disposition.forced?.toInt() == 1
 
-                db {
+                sharedDb {
                     SubtitleTrack.new {
                         this.media = media
                         this.index = index
-                        this.codec = Codec[CodecId(codec)]
+                        this.codec = codec
                         this.language = language
                         this.title = title
                         this.default = default
@@ -296,7 +294,7 @@ fun getFileMetadata(path: Path) {
         val language = chapter.tags.language
         val title = chapter.tags.title
 
-        db {
+        sharedDb {
             Chapter.new {
                 this.media = media
                 this.index = index
@@ -314,7 +312,7 @@ fun getFileMetadata(paths: List<Path>) {
     val log: Logger = provider.get()
         ?: error("missing log")
 
-    val existing = db {
+    val existing = sharedDb {
         MediaTable
             .select(MediaTable.path)
             .map { it[MediaTable.path] }

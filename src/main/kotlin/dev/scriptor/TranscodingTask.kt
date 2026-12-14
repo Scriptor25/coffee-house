@@ -40,8 +40,8 @@ data class CachedTranscodingTask(
 
     context(log: Logger)
     override fun waitFor(path: Path): Path? {
-        db {
-            Transcoding.findSingleByAndUpdate(TranscodingTable.media eq media.id) {
+        localDb {
+            Transcoding.findSingleByAndUpdate(TranscodingTable.media eq media.id.value) {
                 it.access = Clock.System.now()
             }
         }
@@ -147,57 +147,60 @@ data class NewTranscodingTask(
 
     context(log: Logger)
     private fun process(): Boolean {
-        val command = db {
-            val outputs = outputs(media) {
-                if (video != null) {
-                    video(video) {
-                        variants.forEach {
-                            when (it) {
-                                is OriginalVariant ->
-                                    if (enable)
-                                        transcode(it.name)
-                                    else
-                                        copy(it.name)
+        val command = run {
+            val outputs = sharedDb {
+                outputs(media) {
+                    if (video != null) {
+                        video(video) {
+                            variants.forEach {
+                                when (it) {
+                                    is OriginalVariant ->
+                                        if (enable)
+                                            transcode(it.name)
+                                        else
+                                            copy(it.name)
 
-                                is ScaleVariant ->
-                                    if (enable)
-                                        transcode(
-                                            it.name,
-                                            it.profile,
-                                            it.bitrate,
-                                            it.width,
-                                            it.height,
-                                        )
-                                    else
-                                        copy(
-                                            it.name,
-                                            it.width,
-                                            it.height,
-                                        )
+                                    is ScaleVariant ->
+                                        if (enable)
+                                            transcode(
+                                                it.name,
+                                                it.profile,
+                                                it.bitrate,
+                                                it.width,
+                                                it.height,
+                                            )
+                                        else
+                                            copy(
+                                                it.name,
+                                                it.width,
+                                                it.height,
+                                            )
+                                }
                             }
                         }
                     }
-                }
 
-                media.audio.forEach {
-                    audio(it) {
-                        if (enable)
-                            transcode()
-                        else
-                            copy()
-                    }
-                }
-
-                media.subtitles
-                    .filter { it.codec.id.value in text }
-                    .forEach {
-                        subtitle(it) {
-                            if (enable)
-                                transcode()
-                            else
-                                copy()
+                    media.audio
+                        .forEach {
+                            audio(it) {
+                                if (enable)
+                                    transcode()
+                                else
+                                    copy()
+                            }
                         }
-                    }
+
+                    media.subtitles
+                        .filter { CodecId(it.codec) in text }
+                        .forEach {
+                            subtitle(it) {
+                                if (enable)
+                                    transcode()
+                                else
+                                    copy()
+                            }
+                        }
+                }
             }
 
             CommandBuilder(

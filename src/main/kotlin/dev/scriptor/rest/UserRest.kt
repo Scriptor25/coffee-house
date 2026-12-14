@@ -1,6 +1,5 @@
 package dev.scriptor.rest
 
-import dev.scriptor.db
 import dev.scriptor.model.CreateUserBody
 import dev.scriptor.model.OffsetLimitBody
 import dev.scriptor.model.UpdateUserBody
@@ -10,6 +9,7 @@ import dev.scriptor.server.ForbiddenSignal
 import dev.scriptor.server.NotFoundSignal
 import dev.scriptor.server.jvm.annotation.*
 import dev.scriptor.server.security.Principal
+import dev.scriptor.sharedDb
 import kotlin.uuid.Uuid
 
 @RequireAuth
@@ -19,7 +19,7 @@ class UserRest {
     @RequireRole(UserRole.ADMIN)
     @Post("/", "application/json", "application/json")
     fun createUser(@Body body: CreateUserBody): User {
-        return db {
+        return sharedDb {
             User.new {
                 this.name = body.username
                 this.hash = body.password // TODO: generate password hash
@@ -35,7 +35,7 @@ class UserRest {
             throw ForbiddenSignal()
         }
 
-        return db { User.findById(id) }
+        return sharedDb { User.findById(id) }
             ?: throw NotFoundSignal()
     }
 
@@ -51,7 +51,7 @@ class UserRest {
 
         // TODO: route for updating password
 
-        return db {
+        return sharedDb {
             User.findByIdAndUpdate(id) {
                 it.name = body.username
                 it.role = body.role
@@ -66,7 +66,7 @@ class UserRest {
             throw ForbiddenSignal()
         }
 
-        return db {
+        return sharedDb {
             User.findByIdAndUpdate(id) {
                 it.delete()
             }
@@ -77,7 +77,7 @@ class UserRest {
     context(principal: Principal)
     fun getUserList(@Body body: OffsetLimitBody = OffsetLimitBody()): List<User> {
         return when {
-            UserRole.ADMIN in principal.roles -> db {
+            UserRole.ADMIN in principal.roles -> sharedDb {
                 User
                     .all()
                     .offset(body.offset)
@@ -86,7 +86,7 @@ class UserRest {
             }
 
             else -> {
-                val self = db { User.findById(principal.id) }
+                val self = sharedDb { User.findById(principal.id) }
                 listOfNotNull(self)
             }
         }

@@ -24,8 +24,12 @@ enum class TmdbImageType {
     STILL,
 }
 
-fun buildTmdbImages(configuration: TmdbContext.Configuration, type: TmdbImageType, path: String): List<ImageData> {
-    if (configuration.images == null)
+fun buildTmdbImages(
+    configuration: TmdbContext.Configuration?,
+    type: TmdbImageType,
+    path: String,
+): List<ImageData> {
+    if (configuration?.images == null)
         return emptyList()
 
     val base = configuration.images.secureBaseUrl
@@ -57,11 +61,11 @@ val EPISODE_NUMBER_REGEX = """^.*[Ss](\d{1,2})[Ee](\d{1,2}).*$""".toRegex()
 context(_: Provider)
 fun getMovieMetadata(
     context: TmdbContext,
-    configuration: TmdbContext.Configuration,
+    configuration: TmdbContext.Configuration?,
     node: MovieNode,
     locale: String?,
 ): Movie {
-    val movie = when (val entity = db {
+    val movie = when (val entity = sharedDb {
         Movie
             .find(MovieTable.path eq node.path)
             .firstOrNull()
@@ -89,7 +93,7 @@ fun getMovieMetadata(
                 else -> context.getMovieDetails(movieId, language)
             }
 
-            db {
+            sharedDb {
                 Movie.new {
                     this.path = node.path
 
@@ -123,7 +127,7 @@ fun getMovieMetadata(
         else -> entity
     }
 
-    db {
+    sharedDb {
         val items = node.items
             .flatMap { Media.find(MediaTable.path eq it).toList() }
             .filter { it !in movie.items }
@@ -149,14 +153,14 @@ fun getMovieMetadata(
 context(_: Provider)
 fun getEpisodeMetadata(
     context: TmdbContext,
-    configuration: TmdbContext.Configuration,
+    configuration: TmdbContext.Configuration?,
     show: Show,
     season: Season,
     index: Int,
     path: Path,
     locale: String?,
 ): Episode {
-    val episode = when (val entity = db {
+    val episode = when (val entity = sharedDb {
         Episode
             .find(EpisodeTable.path eq path)
             .firstOrNull()
@@ -187,7 +191,7 @@ fun getEpisodeMetadata(
                 else -> context.getEpisodeDetails(showId, seasonNumber, episodeNumber, language)
             }
 
-            db {
+            sharedDb {
                 Episode.new {
                     this.path = path
                     this.season = season
@@ -224,13 +228,13 @@ fun getEpisodeMetadata(
 context(_: Provider)
 fun getSeasonMetadata(
     context: TmdbContext,
-    configuration: TmdbContext.Configuration,
+    configuration: TmdbContext.Configuration?,
     show: Show,
     index: Int,
     node: SeasonNode,
     locale: String?,
 ): Season {
-    val season = when (val entity = db {
+    val season = when (val entity = sharedDb {
         Season
             .find(SeasonTable.path eq node.path)
             .firstOrNull()
@@ -260,7 +264,7 @@ fun getSeasonMetadata(
                 else -> context.getSeasonDetails(showId, seasonNumber, language)
             }
 
-            db {
+            sharedDb {
                 Season.new {
                     this.path = node.path
                     this.show = show
@@ -308,11 +312,11 @@ fun getSeasonMetadata(
 context(_: Provider)
 fun getShowMetadata(
     context: TmdbContext,
-    configuration: TmdbContext.Configuration,
+    configuration: TmdbContext.Configuration?,
     node: ShowNode,
     locale: String?,
 ): Show {
-    val show = when (val entity = db {
+    val show = when (val entity = sharedDb {
         Show
             .find(ShowTable.path eq node.path)
             .firstOrNull()
@@ -340,7 +344,7 @@ fun getShowMetadata(
                 else -> context.getShowDetails(showId, language)
             }
 
-            db {
+            sharedDb {
                 Show.new {
                     this.path = node.path
 
@@ -398,12 +402,12 @@ fun getShowMetadata(
             val details = context.getEpisodeGroupDetails(result.id)
                 ?: continue
 
-            val parent = when (val entity = db {
+            val parent = when (val entity = sharedDb {
                 ParentGroup
                     .find(ParentGroupTable.tmdbId eq result.id)
                     .firstOrNull()
             }) {
-                null -> db {
+                null -> sharedDb {
                     ParentGroup.new {
                         this.show = show
                         this.tmdbId = details.id ?: result.id
@@ -416,12 +420,12 @@ fun getShowMetadata(
             }
 
             for ((index, group) in details.groups.withIndex()) {
-                val child = when (val entity = db {
+                val child = when (val entity = sharedDb {
                     Group
                         .find(GroupTable.tmdbId eq group.id)
                         .firstOrNull()
                 }) {
-                    null -> db {
+                    null -> sharedDb {
                         Group.new {
                             this.parent = parent
                             this.tmdbId = group.id
@@ -433,7 +437,7 @@ fun getShowMetadata(
                     else -> entity
                 }
 
-                db {
+                sharedDb {
                     val episodes = group.episodes
                         .mapIndexedNotNull { index, ref ->
                             val episode = show.seasons
@@ -461,7 +465,7 @@ fun getShowMetadata(
 }
 
 fun getOtherMetadata(path: Path): Other {
-    when (val other = db {
+    when (val other = sharedDb {
         Other
             .find(OtherTable.path eq path)
             .firstOrNull()
@@ -470,13 +474,13 @@ fun getOtherMetadata(path: Path): Other {
         else -> return other
     }
 
-    val media = db {
+    val media = sharedDb {
         Media
             .find(MediaTable.path eq path)
             .first()
     }
 
-    return db {
+    return sharedDb {
         Other.new {
             this.media = media
             this.path = path
@@ -491,9 +495,8 @@ fun getTmdbMetadata(nodes: Nodes) {
 
     val context = TmdbContext()
     val configuration = context.getConfiguration()
-        ?: error("failed to get tmdb configuration")
 
-    db {
+    sharedDb {
         Movie.all().filter { it.items.isEmpty() && it.extra.isEmpty() }.forEach { it.delete() }
         Season.all().filter { it.episodes.empty() }.forEach { it.delete() }
         Show.all().filter { it.seasons.empty() }.forEach { it.delete() }
