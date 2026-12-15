@@ -599,7 +599,12 @@ class DashboardRest {
     }
 
     @Get("/movie", "text/html")
-    fun getMovieListPage(): Result {
+    fun getMovieListPage(@QueryParameter query: String?): Result {
+        val decoded = URLDecoder.decode(query ?: "", Charsets.UTF_8).trim()
+        if (query != null && decoded.length < 3)
+            throw PermanentRedirectSignal(ParameterList("location" to "/movie"))
+        val query = if (query != null) decoded else null
+
         val movies = sharedDb {
             Movie
                 .all()
@@ -617,7 +622,19 @@ class DashboardRest {
                 }
 
                 body {
-                    +component(::HeaderComponent) {}
+                    +component(::HeaderComponent) { }
+
+                    form({ htmlClass = "query" }) {
+                        input {
+                            type = HtmlInputElementType.TEXT
+                            name = "query"
+                            placeholder = "Search..."
+                            minLength = 3
+                            value = query
+                        }
+
+                        button({ type = HtmlButtonElementType.SUBMIT }) { +"Submit" }
+                    }
 
                     main {
                         h1 { +"Movies" }
@@ -644,6 +661,35 @@ class DashboardRest {
 
             style {
                 globalStyle()
+
+                define("form.query") {
+                    position = "sticky"
+                    top = "0"
+                    left = "0"
+                    right = "0"
+
+                    zIndex = "20"
+
+                    display = CssDisplay.FLEX
+                    flexDirection = CssFlexDirection.ROW
+                    flexWrap = CssFlexWrap.NOWRAP
+                    gap = "var(--space-m)"
+
+                    padding = "var(--space-m)"
+
+                    color = "var(--color-foreground)"
+                    backgroundColor = "var(--color-panel)"
+
+                    define("input") {
+                        flex = "1 1 auto"
+                        minWidth = "0"
+                        maxWidth = "100%"
+                    }
+
+                    define("button") {
+                        flex = "0 0 auto"
+                    }
+                }
             }
         }.cache()
     }
