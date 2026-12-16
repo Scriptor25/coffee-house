@@ -13,6 +13,7 @@ import dev.scriptor.model.show.*
 import dev.scriptor.model.user.User
 import dev.scriptor.server.*
 import dev.scriptor.server.jvm.annotation.*
+import dev.scriptor.server.jvm.annotation.QueryParameter
 import dev.scriptor.server.request.OriginRequestTarget
 import dev.scriptor.server.request.Request
 import dev.scriptor.server.result.Result
@@ -27,7 +28,8 @@ import dev.scriptor.ui.css.builder.*
 import dev.scriptor.ui.html.builder.HtmlButtonElementType
 import dev.scriptor.ui.html.builder.HtmlInputElementType
 import dev.scriptor.ui.js.builder.JsNodeBuilder
-import org.jetbrains.exposed.v1.core.SortOrder
+import org.jetbrains.exposed.v1.core.*
+import org.jetbrains.exposed.v1.jdbc.select
 import java.net.URLDecoder
 import kotlin.time.Clock
 import kotlin.uuid.Uuid
@@ -109,6 +111,14 @@ class DashboardRest {
             this["--font-size-p"] = "16pt"
             this["--font-size-small"] = "12pt"
             this["--font-size-smaller"] = "8pt"
+
+            define("@media (max-width: 719px)") {
+                this["--font-size-h1"] = "40pt"
+                this["--font-size-h2"] = "28pt"
+                this["--font-size-h3"] = "20pt"
+                this["--font-size-h4"] = "16pt"
+                this["--font-size-p"] = "14pt"
+            }
         }
 
         define("*") {
@@ -197,20 +207,20 @@ class DashboardRest {
             marginLeft = "auto"
             marginRight = "auto"
 
-            define("@media (max-width:719px)") {
+            define("@media (max-width: 719px)") {
                 paddingLeft = "var(--space-s)"
                 paddingRight = "var(--space-s)"
             }
 
-            define("@media (min-width:720px)") {
+            define("@media (min-width: 720px)") {
                 width = "700px"
             }
 
-            define("@media (min-width:960px)") {
+            define("@media (min-width: 960px)") {
                 width = "900px"
             }
 
-            define("@media (min-width:1200px)") {
+            define("@media (min-width: 1200px)") {
                 width = "1000px"
             }
         }
@@ -230,6 +240,17 @@ class DashboardRest {
 
             define("&.active") {
                 outline = "2px solid var(--color-foreground)"
+            }
+        }
+
+        define("form.query") {
+            flex = "1 1 auto"
+            width = "auto"
+
+            define("input") {
+                minWidth = "0"
+                maxWidth = "100%"
+                width = "100%"
             }
         }
     }
@@ -362,9 +383,9 @@ class DashboardRest {
                                         MediaListItem(
                                             href = "/movie/${it.id}",
                                             title = it.title,
-                                            thumbnail = { className, sizes ->
-                                                component(::ImageComponent) {
-                                                    this.className = className
+                                            thumbnail = { htmlClass, sizes ->
+                                                +component(::ImageComponent) {
+                                                    this.htmlClass = htmlClass
                                                     this.sizes = sizes
                                                     this.src = it.poster
                                                 }
@@ -389,9 +410,9 @@ class DashboardRest {
                                         MediaListItem(
                                             href = "/show/${it.id}",
                                             title = it.title,
-                                            thumbnail = { className, sizes ->
-                                                component(::ImageComponent) {
-                                                    this.className = className
+                                            thumbnail = { htmlClass, sizes ->
+                                                +component(::ImageComponent) {
+                                                    this.htmlClass = htmlClass
                                                     this.sizes = sizes
                                                     this.src = it.poster
                                                 }
@@ -443,7 +464,10 @@ class DashboardRest {
     @Public
     @Post("/login", "application/x-www-form-urlencoded")
     context(_: Provider, sessions: SessionContext)
-    fun login(@QueryParameter next: String = "/", @Body body: String): Result {
+    fun login(
+        @QueryParameter next: String = "/",
+        @Body body: String,
+    ): Result {
         val parameters = body
             .split("&")
             .map { it.trim().split("=", limit = 2) }
@@ -481,7 +505,9 @@ class DashboardRest {
     @Public
     @Get("/login", "text/html")
     context(principal: Principal?)
-    fun getLoginPage(@QueryParameter next: String = "/"): Result {
+    fun getLoginPage(
+        @QueryParameter next: String = "/",
+    ): Result {
         if (principal != null) {
             throw FoundSignal(
                 ParameterList(
@@ -571,7 +597,7 @@ class DashboardRest {
                     marginRight = "auto"
                 }
 
-                define("@media(max-width: 767px)") {
+                define("@media (max-width:  719px)") {
                     define(".set") {
                         display = CssDisplay.FLEX
                         flexDirection = CssFlexDirection.COLUMN
@@ -599,17 +625,40 @@ class DashboardRest {
     }
 
     @Get("/movie", "text/html")
-    fun getMovieListPage(@QueryParameter query: String?): Result {
-        val decoded = URLDecoder.decode(query ?: "", Charsets.UTF_8).trim()
-        if (query != null && decoded.length < 3)
+    fun getMovieListPage(
+        @QueryParameter query: String? = null,
+    ): Result {
+        val decoded = query?.let { URLDecoder.decode(it, Charsets.UTF_8).trim() }
+        if (decoded != null && decoded.isEmpty())
             throw PermanentRedirectSignal(ParameterList("location" to "/movie"))
-        val query = if (query != null) decoded else null
 
         val movies = sharedDb {
-            Movie
-                .all()
-                .orderBy(MovieTable.title to SortOrder.ASC)
-                .toList()
+            when (decoded) {
+                null -> {
+                    Movie
+                        .all()
+                        .orderBy(MovieTable.title to SortOrder.ASC)
+                        .toList()
+                }
+
+                else -> {
+                    val segments = decoded.split("""\s+""".toRegex())
+
+                    val ids = MovieTable
+                        .select(MovieTable.id, MovieTable.title)
+                        .where {
+                            segments
+                                .map { MovieTable.title like "%$it%" }
+                                .reduce<Op<Boolean>, LikeEscapeOp> { acc, op -> acc and op }
+                        }
+                        .map { it[MovieTable.id] }
+
+                    Movie
+                        .forEntityIds(ids)
+                        .orderBy(MovieTable.title to SortOrder.ASC)
+                        .toList()
+                }
+            }
         }
 
         return bundle {
@@ -622,18 +671,18 @@ class DashboardRest {
                 }
 
                 body {
-                    +component(::HeaderComponent) { }
-
-                    form({ htmlClass = "query" }) {
-                        input {
-                            type = HtmlInputElementType.TEXT
-                            name = "query"
-                            placeholder = "Search..."
-                            minLength = 3
-                            value = query
+                    +component(::HeaderComponent) {
+                        elements = {
+                            form({ htmlClass = "query" }) {
+                                input {
+                                    type = HtmlInputElementType.SEARCH
+                                    name = "query"
+                                    placeholder = "Search..."
+                                    value = decoded
+                                    autofocus = true
+                                }
+                            }
                         }
-
-                        button({ type = HtmlButtonElementType.SUBMIT }) { +"Submit" }
                     }
 
                     main {
@@ -644,9 +693,9 @@ class DashboardRest {
                                 MediaListItem(
                                     href = "/movie/${it.id}",
                                     title = it.title,
-                                    thumbnail = { className, sizes ->
-                                        component(::ImageComponent) {
-                                            this.className = className
+                                    thumbnail = { htmlClass, sizes ->
+                                        +component(::ImageComponent) {
+                                            this.htmlClass = htmlClass
                                             this.sizes = sizes
                                             this.src = it.poster
                                         }
@@ -661,43 +710,19 @@ class DashboardRest {
 
             style {
                 globalStyle()
-
-                define("form.query") {
-                    position = "sticky"
-                    top = "0"
-                    left = "0"
-                    right = "0"
-
-                    zIndex = "20"
-
-                    display = CssDisplay.FLEX
-                    flexDirection = CssFlexDirection.ROW
-                    flexWrap = CssFlexWrap.NOWRAP
-                    gap = "var(--space-m)"
-
-                    padding = "var(--space-m)"
-
-                    color = "var(--color-foreground)"
-                    backgroundColor = "var(--color-panel)"
-
-                    define("input") {
-                        flex = "1 1 auto"
-                        minWidth = "0"
-                        maxWidth = "100%"
-                    }
-
-                    define("button") {
-                        flex = "0 0 auto"
-                    }
-                }
             }
         }.cache()
     }
 
     @Get("/movie/[id]", "text/html")
-    fun getMovieDetailPage(@PathParameter id: Uuid): Result {
+    fun getMovieDetailPage(
+        @PathParameter id: Uuid,
+    ): Result {
         val movie = sharedDb { Movie.findById(id) }
             ?: throw NotFoundSignal()
+
+        val hasItems = sharedDb { movie.items.isNotEmpty() }
+        val hasExtra = sharedDb { movie.extra.isNotEmpty() }
 
         return bundle {
             html {
@@ -717,13 +742,13 @@ class DashboardRest {
 
                     div({ htmlClass = "banner" }) {
                         +component(::ImageComponent) {
-                            className = "backdrop"
+                            htmlClass = "backdrop"
                             sizes = "100vw"
                             src = movie.backdrop
                         }
 
                         +component(::ImageComponent) {
-                            className = "poster"
+                            htmlClass = "poster"
                             sizes = "200px"
                             src = movie.poster
                             noFallback = true
@@ -733,42 +758,39 @@ class DashboardRest {
                     main({ htmlClass = "content" }) {
                         h1 { +movie.title }
 
-                        when (val description = movie.description) {
-                            null -> {}
-                            else -> {
-                                p { +description }
-                            }
-                        }
+                        movie.description?.let { p { +it } }
 
-                        p {
-                            button({ type = HtmlButtonElementType.BUTTON }) {
-                                +"Play"
+                        if (hasItems)
+                            p {
+                                button({ type = HtmlButtonElementType.BUTTON }) {
+                                    +"Play"
 
-                                on("click") {
-                                    emitPlayback(
-                                        "movie",
-                                        false,
-                                        movie.id.value,
-                                        movie.title,
-                                    )
+                                    on("click") {
+                                        emitPlayback(
+                                            "movie",
+                                            false,
+                                            movie.id.value,
+                                            movie.title,
+                                        )
+                                    }
                                 }
                             }
-                        }
 
-                        p {
-                            button({ type = HtmlButtonElementType.BUTTON }) {
-                                +"Play Extra"
+                        if (hasExtra)
+                            p {
+                                button({ type = HtmlButtonElementType.BUTTON }) {
+                                    +"Play Extra"
 
-                                on("click") {
-                                    emitPlayback(
-                                        "movie",
-                                        true,
-                                        movie.id.value,
-                                        "${movie.title} Extra",
-                                    )
+                                    on("click") {
+                                        emitPlayback(
+                                            "movie",
+                                            true,
+                                            movie.id.value,
+                                            "${movie.title} Extra",
+                                        )
+                                    }
                                 }
                             }
-                        }
                     }
                 }
             }
@@ -810,7 +832,7 @@ class DashboardRest {
                     marginLeft = "300px"
                 }
 
-                define("@media (max-width:768px)") {
+                define("@media (max-width: 719px)") {
                     define(".banner") {
                         define(".poster") {
                             display = CssDisplay.NONE
@@ -826,12 +848,40 @@ class DashboardRest {
     }
 
     @Get("/show", "text/html")
-    fun getShowListPage(): Result {
+    fun getShowListPage(
+        @QueryParameter query: String? = null,
+    ): Result {
+        val decoded = query?.let { URLDecoder.decode(it, Charsets.UTF_8).trim() }
+        if (decoded != null && decoded.isEmpty())
+            throw PermanentRedirectSignal(ParameterList("location" to "/show"))
+
         val shows = sharedDb {
-            Show
-                .all()
-                .orderBy(ShowTable.title to SortOrder.ASC)
-                .toList()
+            when (decoded) {
+                null -> {
+                    Show
+                        .all()
+                        .orderBy(ShowTable.title to SortOrder.ASC)
+                        .toList()
+                }
+
+                else -> {
+                    val segments = decoded.split("""\s+""".toRegex())
+
+                    val ids = ShowTable
+                        .select(ShowTable.id, ShowTable.title)
+                        .where {
+                            segments
+                                .map { ShowTable.title like "%$it%" }
+                                .reduce<Op<Boolean>, LikeEscapeOp> { acc, op -> acc and op }
+                        }
+                        .map { it[ShowTable.id] }
+
+                    Show
+                        .forEntityIds(ids)
+                        .orderBy(ShowTable.title to SortOrder.ASC)
+                        .toList()
+                }
+            }
         }
 
         return bundle {
@@ -844,7 +894,19 @@ class DashboardRest {
                 }
 
                 body {
-                    +component(::HeaderComponent) {}
+                    +component(::HeaderComponent) {
+                        elements = {
+                            form({ htmlClass = "query" }) {
+                                input {
+                                    type = HtmlInputElementType.SEARCH
+                                    name = "query"
+                                    placeholder = "Search..."
+                                    value = decoded
+                                    autofocus = true
+                                }
+                            }
+                        }
+                    }
 
                     main {
                         h1 { +"Shows" }
@@ -854,9 +916,9 @@ class DashboardRest {
                                 MediaListItem(
                                     href = "/show/${it.id}",
                                     title = it.title,
-                                    thumbnail = { className, sizes ->
-                                        component(::ImageComponent) {
-                                            this.className = className
+                                    thumbnail = { htmlClass, sizes ->
+                                        +component(::ImageComponent) {
+                                            this.htmlClass = htmlClass
                                             this.sizes = sizes
                                             this.src = it.poster
                                         }
@@ -892,9 +954,7 @@ class DashboardRest {
             )
         }
 
-        val groups = sharedDb {
-            show.groups.toList()
-        }
+        val groups = sharedDb { show.groups.toList() }
 
         val items = when (viewGroup) {
             null -> sharedDb {
@@ -904,9 +964,9 @@ class DashboardRest {
                     MediaListItem(
                         href = "/season/${it.id}",
                         title = it.title,
-                        thumbnail = { className, sizes ->
-                            component(::ImageComponent) {
-                                this.className = className
+                        thumbnail = { htmlClass, sizes ->
+                            +component(::ImageComponent) {
+                                this.htmlClass = htmlClass
                                 this.sizes = sizes
                                 this.src = it.poster
                             }
@@ -922,9 +982,9 @@ class DashboardRest {
                     MediaListItem(
                         href = "/group/${it.id}",
                         title = it.title ?: "${it.id}",
-                        thumbnail = { className, sizes ->
-                            component(::ImageComponent) {
-                                this.className = className
+                        thumbnail = { htmlClass, sizes ->
+                            +component(::ImageComponent) {
+                                this.htmlClass = htmlClass
                                 this.sizes = sizes
                             }
                         }
@@ -951,13 +1011,13 @@ class DashboardRest {
 
                     div({ htmlClass = "banner" }) {
                         +component(::ImageComponent) {
-                            className = "backdrop"
+                            htmlClass = "backdrop"
                             sizes = "100vw"
                             src = show.backdrop
                         }
 
                         +component(::ImageComponent) {
-                            className = "poster"
+                            htmlClass = "poster"
                             sizes = "200px"
                             src = show.poster
                             noFallback = true
@@ -1083,7 +1143,7 @@ class DashboardRest {
                     marginLeft = "300px"
                 }
 
-                define("@media (max-width:768px)") {
+                define("@media (max-width: 719px)") {
                     define(".banner") {
                         define(".poster") {
                             display = CssDisplay.NONE
@@ -1104,7 +1164,9 @@ class DashboardRest {
     }
 
     @Get("/season/[id]", "text/html")
-    fun getSeasonDetailPage(@PathParameter id: Uuid): Result {
+    fun getSeasonDetailPage(
+        @PathParameter id: Uuid,
+    ): Result {
         val season = sharedDb { Season.findById(id) }
             ?: throw NotFoundSignal()
 
@@ -1131,8 +1193,8 @@ class DashboardRest {
                     main {
                         section({ htmlClass = "header" }) {
                             +component(::ImageComponent) {
-                                className = "poster"
-                                sizes = "(max-width: 768px) 100vw, 30vw"
+                                htmlClass = "poster"
+                                sizes = "(max-width:  768px) 100vw, 30vw"
                                 src = season.poster
                                 noFallback = true
                             }
@@ -1172,9 +1234,9 @@ class DashboardRest {
                                     href = "/episode/${it.id}",
                                     title = "Ep. ${it.index}: ${it.title}",
                                     description = it.description,
-                                    thumbnail = { className, sizes ->
-                                        component(::ImageComponent) {
-                                            this.className = className
+                                    thumbnail = { htmlClass, sizes ->
+                                        +component(::ImageComponent) {
+                                            this.htmlClass = htmlClass
                                             this.sizes = sizes
                                             this.src = it.still
                                         }
@@ -1209,7 +1271,7 @@ class DashboardRest {
                     }
                 }
 
-                define("@media (max-width:768px)") {
+                define("@media (max-width: 719px)") {
                     define("section.header") {
                         flexDirection = CssFlexDirection.COLUMN
                         flexWrap = CssFlexWrap.NOWRAP
@@ -1224,7 +1286,9 @@ class DashboardRest {
     }
 
     @Get("/group/[id]", "text/html")
-    fun getGroupDetailPage(@PathParameter id: Uuid): Result {
+    fun getGroupDetailPage(
+        @PathParameter id: Uuid,
+    ): Result {
         val group = sharedDb { Group.findById(id) }
             ?: throw NotFoundSignal()
 
@@ -1279,9 +1343,9 @@ class DashboardRest {
                                     href = "/episode/${it.id}",
                                     title = "Ep. ${index + 1}: ${it.title}",
                                     description = it.description,
-                                    thumbnail = { className, sizes ->
-                                        component(::ImageComponent) {
-                                            this.className = className
+                                    thumbnail = { htmlClass, sizes ->
+                                        +component(::ImageComponent) {
+                                            this.htmlClass = htmlClass
                                             this.sizes = sizes
                                             this.src = it.still
                                         }
@@ -1306,7 +1370,7 @@ class DashboardRest {
                     marginBottom = "var(--space-l)"
                 }
 
-                define("@media (max-width:768px)") {
+                define("@media (max-width: 719px)") {
                     define("section.header") {
                         flexDirection = CssFlexDirection.COLUMN
                         flexWrap = CssFlexWrap.NOWRAP
@@ -1317,7 +1381,9 @@ class DashboardRest {
     }
 
     @Get("/episode/[id]", "text/html")
-    fun getEpisodeDetailPage(@PathParameter id: Uuid): Result {
+    fun getEpisodeDetailPage(
+        @PathParameter id: Uuid,
+    ): Result {
         val episode = sharedDb { Episode.findById(id) }
             ?: throw NotFoundSignal()
 
@@ -1345,8 +1411,8 @@ class DashboardRest {
                     main {
                         section({ htmlClass = "header" }) {
                             +component(::ImageComponent) {
-                                className = "still"
-                                sizes = "(max-width: 768px) 100vw, 30vw"
+                                htmlClass = "still"
+                                sizes = "(max-width:  768px) 100vw, 30vw"
                                 src = episode.still
                                 noFallback = true
                             }
@@ -1408,7 +1474,7 @@ class DashboardRest {
                     }
                 }
 
-                define("@media (max-width:768px)") {
+                define("@media (max-width: 719px)") {
                     define("section.header") {
                         flexDirection = CssFlexDirection.COLUMN
                         flexWrap = CssFlexWrap.NOWRAP
@@ -1423,12 +1489,40 @@ class DashboardRest {
     }
 
     @Get("/other", "text/html")
-    fun getOtherListPage(): Result {
+    fun getOtherListPage(
+        @QueryParameter query: String? = null,
+    ): Result {
+        val decoded = query?.let { URLDecoder.decode(it, Charsets.UTF_8).trim() }
+        if (decoded != null && decoded.isEmpty())
+            throw PermanentRedirectSignal(ParameterList("location" to "/other"))
+
         val others = sharedDb {
-            Other
-                .all()
-                .orderBy(OtherTable.title to SortOrder.ASC)
-                .toList()
+            when (decoded) {
+                null -> {
+                    Other
+                        .all()
+                        .orderBy(OtherTable.title to SortOrder.ASC)
+                        .toList()
+                }
+
+                else -> {
+                    val segments = decoded.split("""\s+""".toRegex())
+
+                    val ids = OtherTable
+                        .select(OtherTable.id, OtherTable.title)
+                        .where {
+                            segments
+                                .map { OtherTable.title like "%$it%" }
+                                .reduce<Op<Boolean>, LikeEscapeOp> { acc, op -> acc and op }
+                        }
+                        .map { it[OtherTable.id] }
+
+                    Other
+                        .forEntityIds(ids)
+                        .orderBy(OtherTable.title to SortOrder.ASC)
+                        .toList()
+                }
+            }
         }
 
         return bundle {
@@ -1441,7 +1535,19 @@ class DashboardRest {
                 }
 
                 body {
-                    +component(::HeaderComponent) {}
+                    +component(::HeaderComponent) {
+                        elements = {
+                            form({ htmlClass = "query" }) {
+                                input {
+                                    type = HtmlInputElementType.SEARCH
+                                    name = "query"
+                                    placeholder = "Search..."
+                                    value = decoded
+                                    autofocus = true
+                                }
+                            }
+                        }
+                    }
 
                     main {
                         h1 { +"Others" }
@@ -1466,7 +1572,9 @@ class DashboardRest {
     }
 
     @Get("/other/[id]", "text/html")
-    fun getOtherDetailPage(@PathParameter id: Uuid): Result {
+    fun getOtherDetailPage(
+        @PathParameter id: Uuid,
+    ): Result {
         val other = sharedDb { Other.findById(id) }
             ?: throw NotFoundSignal()
 
@@ -1515,7 +1623,10 @@ class DashboardRest {
     }
 
     @Handle(UnauthorizedSignal::class)
-    fun handleUnauthorizedSignal(request: Request, signal: UnauthorizedSignal): Result {
+    fun handleUnauthorizedSignal(
+        request: Request,
+        signal: UnauthorizedSignal,
+    ): Result {
         val next = when (val target = request.target) {
             is OriginRequestTarget -> target.path
             else -> null
@@ -1527,7 +1638,10 @@ class DashboardRest {
     }
 
     @Handle(NotFoundSignal::class)
-    fun handleNotFoundSignal(request: Request, signal: NotFoundSignal): Result {
+    fun handleNotFoundSignal(
+        request: Request,
+        signal: NotFoundSignal,
+    ): Result {
         return bundle {
             html {
                 head {

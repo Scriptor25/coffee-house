@@ -10,7 +10,7 @@ import dev.scriptor.ui.html.HtmlElement
 
 class ImageComponent : Component {
 
-    var className: String? = null
+    var htmlClass: String? = null
     var sizes: String? = null
     var src: List<ImageData> = emptyList()
     var noFallback: Boolean = false
@@ -19,7 +19,7 @@ class ImageComponent : Component {
     override fun build(): Node? {
         val attributes = mutableListOf<Attribute>()
 
-        when (val value = className) {
+        when (val value = htmlClass) {
             null -> Unit
             else -> {
                 attributes += Attribute("class", AttributeValue.StringValue(value))

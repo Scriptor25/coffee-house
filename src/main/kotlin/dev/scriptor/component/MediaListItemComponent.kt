@@ -24,7 +24,9 @@ class MediaListItemComponent : Component {
                 Attribute("data-mode", AttributeValue.StringValue(listMode.value)),
             ),
         ).apply {
-            +listItem.thumbnail(
+            val thumbnail = listItem.thumbnail
+
+            thumbnail(
                 "thumbnail",
                 when (listMode) {
                     MediaListMode.LIST -> "(max-width: 768px) 100vw, (max-width: 1600px) 30vw, 480px"

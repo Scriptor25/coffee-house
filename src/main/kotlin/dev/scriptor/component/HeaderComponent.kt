@@ -12,6 +12,7 @@ import dev.scriptor.ui.html.builder.HtmlGenericBuilder
 class HeaderComponent : Component {
 
     var links: List<Pair<String, String>> = emptyList()
+    var elements: HtmlGenericBuilder.() -> Unit = {}
 
     context(bundle: Bundle)
     override fun build(): Node {
@@ -21,12 +22,17 @@ class HeaderComponent : Component {
             listOf(
                 Attribute("class", AttributeValue.StringValue("header")),
             ),
-        ).apply {
-            a({ href = "/" }) { +"Dashboard" }
-            for ((target, title) in links) {
-                a({ href = target }) { +title }
+        )
+            .apply {
+                section({ htmlClass = "links" }) {
+                    a({ href = "/" }) { +"Dashboard" }
+                    for ((target, title) in links) {
+                        a({ href = target }) { +title }
+                    }
+                }
             }
-        }.build()
+            .apply(elements)
+            .build()
     }
 
     override fun style(): List<CssNode> {
@@ -41,15 +47,25 @@ class HeaderComponent : Component {
 
                 display = CssDisplay.FLEX
                 flexDirection = CssFlexDirection.ROW
-                flexWrap = CssFlexWrap.WRAP
+                flexWrap = CssFlexWrap.NOWRAP
                 alignItems = CssAlignItems.CENTER
-                justifyContent = CssJustifyContent.FLEX_START
+                justifyContent = CssJustifyContent.SPACE_BETWEEN
 
-                gap = "var(--space-s)"
+                gap = "var(--space-m)"
 
                 backgroundColor = "var(--color-panel)"
 
-                padding = "var(--space-m)"
+                padding = "var(--space-m) var(--space-l)"
+
+                define("section.links") {
+                    display = CssDisplay.FLEX
+                    flexDirection = CssFlexDirection.ROW
+                    flexWrap = CssFlexWrap.WRAP
+                    alignItems = CssAlignItems.CENTER
+                    justifyContent = CssJustifyContent.FLEX_START
+
+                    gap = "var(--space-s)"
+                }
             }
         }.build()
     }
