@@ -648,7 +648,7 @@ class DashboardRest {
                         .select(MovieTable.id, MovieTable.title)
                         .where {
                             segments
-                                .map { MovieTable.title like "%$it%" }
+                                .map { MovieTable.title.lowerCase() like "%${it.lowercase()}%" }
                                 .reduce<Op<Boolean>, LikeEscapeOp> { acc, op -> acc and op }
                         }
                         .map { it[MovieTable.id] }
@@ -871,7 +871,7 @@ class DashboardRest {
                         .select(ShowTable.id, ShowTable.title)
                         .where {
                             segments
-                                .map { ShowTable.title like "%$it%" }
+                                .map { ShowTable.title.lowerCase() like "%${it.lowercase()}%" }
                                 .reduce<Op<Boolean>, LikeEscapeOp> { acc, op -> acc and op }
                         }
                         .map { it[ShowTable.id] }
@@ -1512,7 +1512,7 @@ class DashboardRest {
                         .select(OtherTable.id, OtherTable.title)
                         .where {
                             segments
-                                .map { OtherTable.title like "%$it%" }
+                                .map { OtherTable.title.lowerCase() like "%${it.lowercase()}%" }
                                 .reduce<Op<Boolean>, LikeEscapeOp> { acc, op -> acc and op }
                         }
                         .map { it[OtherTable.id] }

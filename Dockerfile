@@ -16,7 +16,6 @@ ENV LC_ALL=C.UTF-8
 WORKDIR /app
 
 COPY build/coffee-house/coffee-house-1.0.0.jar app.jar
-# COPY target/coffee-house-1.0.0.jar app.jar
 
 EXPOSE 8080
 
