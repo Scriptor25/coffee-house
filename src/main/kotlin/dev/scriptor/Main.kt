@@ -114,10 +114,6 @@ data class HeaderAuthenticator(
 fun getEnvironment(): Map<String, String> = System.getenv()
 
 fun main() {
-    // TODO: implement file merging in kompose and remove following lines
-    Class.forName("org.sqlite.JDBC")
-    Class.forName("org.postgresql.Driver")
-
     val provider = Provider()
     scan(provider, "dev.scriptor")
 
@@ -372,5 +368,9 @@ fun scanFilesystem(root: Path) {
         getTmdbMetadata(nodes)
     }
 
+    log.info("rebuild search index")
+
     searchIndex.rebuild()
+
+    log.info("search index done")
 }
