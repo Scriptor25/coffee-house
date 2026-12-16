@@ -11,9 +11,10 @@ import dev.scriptor.model.other.Other
 import dev.scriptor.model.other.OtherTable
 import dev.scriptor.model.show.*
 import dev.scriptor.model.user.User
+import dev.scriptor.search.MediaType
+import dev.scriptor.search.SearchIndex
 import dev.scriptor.server.*
 import dev.scriptor.server.jvm.annotation.*
-import dev.scriptor.server.jvm.annotation.QueryParameter
 import dev.scriptor.server.request.OriginRequestTarget
 import dev.scriptor.server.request.Request
 import dev.scriptor.server.result.Result
@@ -28,8 +29,7 @@ import dev.scriptor.ui.css.builder.*
 import dev.scriptor.ui.html.builder.HtmlButtonElementType
 import dev.scriptor.ui.html.builder.HtmlInputElementType
 import dev.scriptor.ui.js.builder.JsNodeBuilder
-import org.jetbrains.exposed.v1.core.*
-import org.jetbrains.exposed.v1.jdbc.select
+import org.jetbrains.exposed.v1.core.SortOrder
 import java.net.URLDecoder
 import kotlin.time.Clock
 import kotlin.uuid.Uuid
@@ -625,6 +625,7 @@ class DashboardRest {
     }
 
     @Get("/movie", "text/html")
+    context(searchIndex: SearchIndex)
     fun getMovieListPage(
         @QueryParameter query: String? = null,
     ): Result {
@@ -632,31 +633,25 @@ class DashboardRest {
         if (decoded != null && decoded.isEmpty())
             throw PermanentRedirectSignal(ParameterList("location" to "/movie"))
 
-        val movies = sharedDb {
-            when (decoded) {
-                null -> {
-                    Movie
-                        .all()
-                        .orderBy(MovieTable.title to SortOrder.ASC)
-                        .toList()
-                }
+        val movies = when (decoded) {
+            null -> sharedDb {
+                Movie
+                    .all()
+                    .orderBy(MovieTable.title to SortOrder.ASC)
+                    .toList()
+            }
 
-                else -> {
-                    val segments = decoded.split("""\s+""".toRegex())
+            else -> {
+                val ids = searchIndex
+                    .search(decoded, MediaType.MOVIE)
+                    .map { it.id }
 
-                    val ids = MovieTable
-                        .select(MovieTable.id, MovieTable.title)
-                        .where {
-                            segments
-                                .map { MovieTable.title.lowerCase() like "%${it.lowercase()}%" }
-                                .reduce<Op<Boolean>, LikeEscapeOp> { acc, op -> acc and op }
-                        }
-                        .map { it[MovieTable.id] }
+                sharedDb {
+                    val entities = Movie
+                        .forIds(ids)
+                        .associateBy { it.id.value }
 
-                    Movie
-                        .forEntityIds(ids)
-                        .orderBy(MovieTable.title to SortOrder.ASC)
-                        .toList()
+                    ids.mapNotNull { entities[it] }
                 }
             }
         }
@@ -848,6 +843,7 @@ class DashboardRest {
     }
 
     @Get("/show", "text/html")
+    context(searchIndex: SearchIndex)
     fun getShowListPage(
         @QueryParameter query: String? = null,
     ): Result {
@@ -855,31 +851,25 @@ class DashboardRest {
         if (decoded != null && decoded.isEmpty())
             throw PermanentRedirectSignal(ParameterList("location" to "/show"))
 
-        val shows = sharedDb {
-            when (decoded) {
-                null -> {
-                    Show
-                        .all()
-                        .orderBy(ShowTable.title to SortOrder.ASC)
-                        .toList()
-                }
+        val shows = when (decoded) {
+            null -> sharedDb {
+                Show
+                    .all()
+                    .orderBy(ShowTable.title to SortOrder.ASC)
+                    .toList()
+            }
 
-                else -> {
-                    val segments = decoded.split("""\s+""".toRegex())
+            else -> {
+                val ids = searchIndex
+                    .search(decoded, MediaType.SHOW)
+                    .map { it.id }
 
-                    val ids = ShowTable
-                        .select(ShowTable.id, ShowTable.title)
-                        .where {
-                            segments
-                                .map { ShowTable.title.lowerCase() like "%${it.lowercase()}%" }
-                                .reduce<Op<Boolean>, LikeEscapeOp> { acc, op -> acc and op }
-                        }
-                        .map { it[ShowTable.id] }
+                sharedDb {
+                    val entities = Show
+                        .forIds(ids)
+                        .associateBy { it.id.value }
 
-                    Show
-                        .forEntityIds(ids)
-                        .orderBy(ShowTable.title to SortOrder.ASC)
-                        .toList()
+                    ids.mapNotNull { entities[it] }
                 }
             }
         }
@@ -1489,6 +1479,7 @@ class DashboardRest {
     }
 
     @Get("/other", "text/html")
+    context(searchIndex: SearchIndex)
     fun getOtherListPage(
         @QueryParameter query: String? = null,
     ): Result {
@@ -1496,31 +1487,25 @@ class DashboardRest {
         if (decoded != null && decoded.isEmpty())
             throw PermanentRedirectSignal(ParameterList("location" to "/other"))
 
-        val others = sharedDb {
-            when (decoded) {
-                null -> {
-                    Other
-                        .all()
-                        .orderBy(OtherTable.title to SortOrder.ASC)
-                        .toList()
-                }
+        val others = when (decoded) {
+            null -> sharedDb {
+                Other
+                    .all()
+                    .orderBy(OtherTable.title to SortOrder.ASC)
+                    .toList()
+            }
 
-                else -> {
-                    val segments = decoded.split("""\s+""".toRegex())
+            else -> {
+                val ids = searchIndex
+                    .search(decoded, MediaType.OTHER)
+                    .map { it.id }
 
-                    val ids = OtherTable
-                        .select(OtherTable.id, OtherTable.title)
-                        .where {
-                            segments
-                                .map { OtherTable.title.lowerCase() like "%${it.lowercase()}%" }
-                                .reduce<Op<Boolean>, LikeEscapeOp> { acc, op -> acc and op }
-                        }
-                        .map { it[OtherTable.id] }
+                sharedDb {
+                    val entities = Other
+                        .forIds(ids)
+                        .associateBy { it.id.value }
 
-                    Other
-                        .forEntityIds(ids)
-                        .orderBy(OtherTable.title to SortOrder.ASC)
-                        .toList()
+                    ids.mapNotNull { entities[it] }
                 }
             }
         }
