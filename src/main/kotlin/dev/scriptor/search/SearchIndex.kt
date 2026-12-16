@@ -1,0 +1,337 @@
+package dev.scriptor.search
+
+import dev.scriptor.model.movie.Movie
+import dev.scriptor.model.other.Other
+import dev.scriptor.model.show.Episode
+import dev.scriptor.model.show.Season
+import dev.scriptor.model.show.Show
+import dev.scriptor.sharedDb
+import org.apache.lucene.analysis.miscellaneous.PerFieldAnalyzerWrapper
+import org.apache.lucene.analysis.standard.StandardAnalyzer
+import org.apache.lucene.document.Document
+import org.apache.lucene.document.Field
+import org.apache.lucene.document.StringField
+import org.apache.lucene.document.TextField
+import org.apache.lucene.index.DirectoryReader
+import org.apache.lucene.index.IndexWriter
+import org.apache.lucene.index.IndexWriterConfig
+import org.apache.lucene.index.Term
+import org.apache.lucene.queryparser.classic.MultiFieldQueryParser
+import org.apache.lucene.queryparser.classic.QueryParser
+import org.apache.lucene.search.*
+import org.apache.lucene.store.FSDirectory
+import java.nio.file.Path
+import kotlin.io.path.createDirectories
+import kotlin.uuid.Uuid
+
+enum class MediaType {
+    MOVIE,
+    SHOW,
+    SEASON,
+    EPISODE,
+    OTHER,
+}
+
+data class SearchEntry(
+    val id: Uuid,
+    val type: MediaType,
+    val title: String,
+    val parentTitle: String?,
+    val description: String?,
+    val path: Path,
+)
+
+data class SearchHit(
+    val id: Uuid,
+    val type: MediaType,
+    val title: String,
+    val parentTitle: String?,
+)
+
+class SearchIndex(path: Path) : AutoCloseable {
+
+    private val analyzer = PerFieldAnalyzerWrapper(
+        StandardAnalyzer(),
+        mapOf(
+            "title_substring" to SubstringAnalyzer(),
+        ),
+    )
+
+    private val directory: FSDirectory
+
+    init {
+        path.createDirectories()
+        directory = FSDirectory.open(path)
+    }
+
+    fun rebuild() {
+        val entries = sharedDb {
+            buildList {
+                Movie.all().forEach { movie ->
+                    add(
+                        SearchEntry(
+                            id = movie.id.value,
+                            type = MediaType.MOVIE,
+                            title = movie.title,
+                            parentTitle = null,
+                            description = movie.description,
+                            path = movie.path,
+                        )
+                    )
+                }
+
+                Show.all().forEach { show ->
+                    add(
+                        SearchEntry(
+                            id = show.id.value,
+                            type = MediaType.SHOW,
+                            title = show.title,
+                            parentTitle = null,
+                            description = show.description,
+                            path = show.path,
+                        )
+                    )
+                }
+
+                Season.all().forEach { season ->
+                    add(
+                        SearchEntry(
+                            id = season.id.value,
+                            type = MediaType.SEASON,
+                            title = season.title,
+                            parentTitle = season.show.title,
+                            description = season.description,
+                            path = season.path,
+                        )
+                    )
+                }
+
+                Episode.all().forEach { episode ->
+                    add(
+                        SearchEntry(
+                            id = episode.id.value,
+                            type = MediaType.EPISODE,
+                            title = episode.title,
+                            parentTitle = episode.season.show.title,
+                            description = episode.description,
+                            path = episode.path,
+                        )
+                    )
+                }
+
+                Other.all().forEach { other ->
+                    add(
+                        SearchEntry(
+                            id = other.id.value,
+                            type = MediaType.OTHER,
+                            title = other.title,
+                            parentTitle = null,
+                            description = null,
+                            path = other.path,
+                        )
+                    )
+                }
+            }
+        }
+
+        val config = IndexWriterConfig(analyzer).apply {
+            openMode = IndexWriterConfig.OpenMode.CREATE
+        }
+
+        IndexWriter(directory, config).use { writer ->
+            entries.forEach { entry ->
+                writer.addDocument(entry.toDocument())
+            }
+        }
+    }
+
+    fun search(
+        text: String,
+        type: MediaType? = null,
+        limit: Int = 20,
+    ): List<SearchHit> {
+        if (text.isBlank() || limit <= 0)
+            return emptyList()
+
+        val fields = arrayOf(
+            "title",
+            "parentTitle",
+            "description",
+            "path",
+        )
+        val boosts = mapOf(
+            "title" to 8.0f,
+            "parentTitle" to 4.0f,
+            "description" to 2.0f,
+            "path" to 1.0f,
+        )
+
+        val parser = MultiFieldQueryParser(fields, analyzer, boosts).apply {
+            defaultOperator = QueryParser.Operator.AND
+        }
+
+        val normalQuery = parser.parse(QueryParser.escape(text))
+        val substringQuery = buildSubstringQuery(text)
+        val fuzzyQuery = buildFuzzyQuery(text, boosts)
+
+        val textQuery = BooleanQuery.Builder()
+            .add(
+                normalQuery,
+                BooleanClause.Occur.SHOULD,
+            )
+            .apply {
+                if (substringQuery != null) {
+                    add(
+                        substringQuery,
+                        BooleanClause.Occur.SHOULD,
+                    )
+                }
+
+                if (fuzzyQuery != null) {
+                    add(
+                        BoostQuery(fuzzyQuery, 0.5f),
+                        BooleanClause.Occur.SHOULD,
+                    )
+                }
+            }
+            .setMinimumNumberShouldMatch(1)
+            .build()
+
+        val query = BooleanQuery.Builder()
+            .add(
+                textQuery,
+                BooleanClause.Occur.MUST,
+            )
+            .apply {
+                if (type != null) {
+                    add(
+                        TermQuery(Term("type", type.toString())),
+                        BooleanClause.Occur.FILTER,
+                    )
+                }
+            }
+            .build()
+
+        if (!DirectoryReader.indexExists(directory))
+            return emptyList()
+
+        DirectoryReader.open(directory).use { reader ->
+            val searcher = IndexSearcher(reader)
+            val topDocs = searcher.search(query, limit)
+            val storedFields = searcher.storedFields()
+
+            return topDocs.scoreDocs.map { scoreDoc ->
+                val document = storedFields.document(scoreDoc.doc)
+
+                SearchHit(
+                    id = Uuid.parse(document.get("id")),
+                    type = MediaType.valueOf(document.get("type")),
+                    title = document.get("title"),
+                    parentTitle = document.get("parentTitle"),
+                )
+            }
+        }
+    }
+
+    private fun SearchEntry.toDocument(): Document {
+        return Document().apply {
+            add(StringField("id", id.toString(), Field.Store.YES))
+            add(StringField("type", type.toString(), Field.Store.YES))
+
+            add(TextField("title", title, Field.Store.YES))
+            add(TextField("title_substring", title, Field.Store.NO))
+
+            parentTitle?.let { add(TextField("parentTitle", it, Field.Store.YES)) }
+
+            description?.let { add(TextField("description", it, Field.Store.NO)) }
+
+            add(TextField("path", path.toString(), Field.Store.NO))
+        }
+    }
+
+    private fun buildSubstringQuery(text: String): Query? {
+        val tokens = text
+            .lowercase()
+            .split("""[^\p{L}\p{N}]+""".toRegex())
+            .filter { it.length >= 3 }
+            .distinct()
+
+        if (tokens.isEmpty())
+            return null
+
+        val builder = BooleanQuery.Builder()
+
+        for (token in tokens) {
+            val tokenBuilder = BooleanQuery.Builder()
+
+            for (size in 3..token.length) {
+                for (start in 0..token.length - size) {
+                    val gram = token.substring(start, start + size)
+
+                    tokenBuilder.add(
+                        TermQuery(Term("title_substring", gram)),
+                        BooleanClause.Occur.MUST,
+                    )
+                }
+            }
+
+            builder.add(
+                tokenBuilder.build(),
+                BooleanClause.Occur.MUST,
+            )
+        }
+
+        return builder.build()
+    }
+
+    private fun buildFuzzyQuery(text: String, boosts: Map<String, Float>): Query? {
+        val tokens = text
+            .lowercase()
+            .split("""[^\p{L}\p{N}]+""".toRegex())
+            .filter { it.length >= 4 }
+            .distinct()
+
+        if (tokens.isEmpty())
+            return null
+
+        val builder = BooleanQuery.Builder()
+
+        for (token in tokens) {
+            val tokenBuilder = BooleanQuery.Builder()
+
+            val maxEdits = when {
+                token.length >= 6 -> 2
+                else -> 1
+            }
+
+            for ((field, boost) in boosts) {
+                val fuzzy = FuzzyQuery(
+                    Term(field, token),
+                    maxEdits,
+                    1,
+                    50,
+                    true,
+                )
+
+                tokenBuilder.add(
+                    BoostQuery(fuzzy, boost),
+                    BooleanClause.Occur.SHOULD,
+                )
+            }
+
+            tokenBuilder.setMinimumNumberShouldMatch(1)
+
+            builder.add(
+                tokenBuilder.build(),
+                BooleanClause.Occur.MUST,
+            )
+        }
+
+        return builder.build()
+    }
+
+    override fun close() {
+        directory.close()
+        analyzer.close()
+    }
+}

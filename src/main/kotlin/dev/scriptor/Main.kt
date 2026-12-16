@@ -15,6 +15,7 @@ import dev.scriptor.model.show.*
 import dev.scriptor.model.user.User
 import dev.scriptor.model.user.UserRole
 import dev.scriptor.model.user.UserTable
+import dev.scriptor.search.SearchIndex
 import dev.scriptor.security.Jwt
 import dev.scriptor.server.Provider
 import dev.scriptor.server.jvm.scan
@@ -113,10 +114,6 @@ data class HeaderAuthenticator(
 fun getEnvironment(): Map<String, String> = System.getenv()
 
 fun main() {
-    // TODO: implement file merging in kompose and remove following lines
-    Class.forName("org.sqlite.JDBC")
-    Class.forName("org.postgresql.Driver")
-
     val provider = Provider()
     scan(provider, "dev.scriptor")
 
@@ -178,6 +175,11 @@ fun main() {
     log.level = Level.ALL
 
     provider.set(log)
+
+    val searchIndexPath = cache / "index"
+    val searchIndex = SearchIndex(searchIndexPath)
+
+    provider.set(searchIndex)
 
     val localDatabasePath = cache / "local.db"
     localDatabasePath.createParentDirectories()
@@ -298,6 +300,7 @@ fun main() {
         try {
             server.stop()
             server.close()
+            searchIndex.close()
         } catch (e: Throwable) {
             log.warning(e.stackTraceToString())
         }
@@ -344,6 +347,8 @@ context(provider: Provider)
 fun scanFilesystem(root: Path) {
     val log: Logger = provider.get()
         ?: error("missing log")
+    val searchIndex: SearchIndex = provider.get()
+        ?: error("missing search index")
 
     log.info("walk file tree")
 
@@ -362,4 +367,10 @@ fun scanFilesystem(root: Path) {
         getFileMetadata(paths)
         getTmdbMetadata(nodes)
     }
+
+    log.info("rebuild search index")
+
+    searchIndex.rebuild()
+
+    log.info("search index done")
 }

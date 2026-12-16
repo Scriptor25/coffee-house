@@ -5,14 +5,21 @@ name = "coffee-house"
 
 [dependencies]
 maven = [
+    # coffee house
     "dev.scriptor:coffee-rest:1.0.0",
     "dev.scriptor:coffee-rest-jvm:1.0.0",
     "dev.scriptor:coffee-rest-ui:1.0.0",
+    # jdbc
     "org.xerial:sqlite-jdbc:3.53.2.0",
     "org.postgresql:postgresql:42.7.15",
+    # exposed
     "org.jetbrains.exposed:exposed-core:1.4.0",
     "org.jetbrains.exposed:exposed-dao:1.4.0",
     "org.jetbrains.exposed:exposed-jdbc:1.4.0",
+    # lucene
+    "org.apache.lucene:lucene-core:10.6.1",
+    "org.apache.lucene:lucene-analysis-common:10.6.1",
+    "org.apache.lucene:lucene-queryparser:10.6.1",
 ]
 
 [sources.main]
