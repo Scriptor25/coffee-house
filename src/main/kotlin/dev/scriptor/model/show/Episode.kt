@@ -1,6 +1,8 @@
 package dev.scriptor.model.show
 
-import dev.scriptor.*
+import dev.scriptor.JsonProperty
+import dev.scriptor.JsonSerializable
+import dev.scriptor.json
 import dev.scriptor.model.media.Media
 import dev.scriptor.model.media.MediaTable
 import dev.scriptor.model.media.path
@@ -19,11 +21,7 @@ object EpisodeTable : UuidTable("episode") {
     val index = integer("index")
     val title = text("title")
     val description = text("description").nullable()
-    val still = json<List<ImageData>>(
-        "still",
-        from = { it.fromJsonNoContext() },
-        to = { it.toJsonNoContext() },
-    )
+    val still = json<List<ImageData>>("still")
 }
 
 @JsonSerializable

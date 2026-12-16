@@ -1,8 +1,6 @@
 package dev.scriptor.model.ffmpeg
 
-import dev.scriptor.fromJsonNoContext
 import dev.scriptor.json
-import dev.scriptor.toJsonNoContext
 import org.jetbrains.exposed.v1.core.ReferenceOption
 import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.core.dao.id.EntityID
@@ -25,29 +23,10 @@ object ImplementationTable : IdTable<ImplementationId>("implementation") {
 
     val kind = enumeration<ImplementationKind>("kind")
 
-    val generalCapabilities = json<Set<String>>(
-        "general_capabilities",
-        from = { it.fromJsonNoContext() },
-        to = { it.toJsonNoContext() },
-    ).default(emptySet())
-
-    val supportedSampleRates = json<Set<Long>>(
-        "supported_sample_rates",
-        from = { it.fromJsonNoContext() },
-        to = { it.toJsonNoContext() },
-    ).default(emptySet())
-
-    val supportedSampleFormats = json<Set<String>>(
-        "supported_sample_formats",
-        from = { it.fromJsonNoContext() },
-        to = { it.toJsonNoContext() },
-    ).default(emptySet())
-
-    val supportedChannelLayouts = json<Set<String>>(
-        "supported_channel_layouts",
-        from = { it.fromJsonNoContext() },
-        to = { it.toJsonNoContext() },
-    ).default(emptySet())
+    val generalCapabilities = json<Set<String>>("general_capabilities").default(emptySet())
+    val supportedSampleRates = json<Set<Long>>("supported_sample_rates").default(emptySet())
+    val supportedSampleFormats = json<Set<String>>("supported_sample_formats").default(emptySet())
+    val supportedChannelLayouts = json<Set<String>>("supported_channel_layouts").default(emptySet())
 }
 
 class Implementation(id: EntityID<ImplementationId>) : Entity<ImplementationId>(id) {

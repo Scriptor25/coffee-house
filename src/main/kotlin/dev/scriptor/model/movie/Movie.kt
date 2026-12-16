@@ -1,6 +1,8 @@
 package dev.scriptor.model.movie
 
-import dev.scriptor.*
+import dev.scriptor.JsonProperty
+import dev.scriptor.JsonSerializable
+import dev.scriptor.json
 import dev.scriptor.model.media.Media
 import dev.scriptor.model.media.path
 import org.jetbrains.exposed.v1.core.and
@@ -25,16 +27,8 @@ object MovieTable : UuidTable("movie") {
     val tmdbId = integer("tmdb_id").nullable()
     val title = text("title")
     val description = text("description").nullable()
-    val poster = json<List<ImageData>>(
-        "poster",
-        from = { it.fromJsonNoContext() },
-        to = { it.toJsonNoContext() },
-    )
-    val backdrop = json<List<ImageData>>(
-        "backdrop",
-        from = { it.fromJsonNoContext() },
-        to = { it.toJsonNoContext() },
-    )
+    val poster = json<List<ImageData>>("poster")
+    val backdrop = json<List<ImageData>>("backdrop")
 }
 
 @JsonSerializable

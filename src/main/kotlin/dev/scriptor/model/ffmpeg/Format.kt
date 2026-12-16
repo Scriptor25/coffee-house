@@ -1,8 +1,6 @@
 package dev.scriptor.model.ffmpeg
 
-import dev.scriptor.fromJsonNoContext
 import dev.scriptor.json
-import dev.scriptor.toJsonNoContext
 import org.jetbrains.exposed.v1.core.dao.id.EntityID
 import org.jetbrains.exposed.v1.core.dao.id.IdTable
 import org.jetbrains.exposed.v1.dao.Entity
@@ -12,11 +10,7 @@ object FormatTable : IdTable<FormatId>("format") {
     override val id = formatId("id").entityId()
     override val primaryKey = PrimaryKey(id)
 
-    val components = json<List<Int>>(
-        "components",
-        from = { it.fromJsonNoContext() },
-        to = { it.toJsonNoContext() },
-    )
+    val components = json<List<Int>>("components")
 
     val bitsPerPixel = integer("bits_per_pixel")
 

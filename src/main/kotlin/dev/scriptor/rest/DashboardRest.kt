@@ -328,7 +328,7 @@ class DashboardRest {
             headers = ParameterList(
                 // "cache-control" to "public, max-age=86400, immutable",
             ),
-            value = node.toJson(),
+            value = node.toString(),
         )
     }
 

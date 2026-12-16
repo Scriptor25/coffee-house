@@ -162,7 +162,7 @@ fun getFileMetadata(path: Path) {
         return
     }
 
-    val node: MetadataNode = parseJson(json).fromJson()
+    val node: MetadataNode = parseJson(json).deserialize()
 
     val size = node.format.size.toLong()
     val duration = node.format.duration.toDouble()

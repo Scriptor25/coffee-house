@@ -1,6 +1,8 @@
 package dev.scriptor.model.show
 
-import dev.scriptor.*
+import dev.scriptor.JsonProperty
+import dev.scriptor.JsonSerializable
+import dev.scriptor.json
 import dev.scriptor.model.media.path
 import dev.scriptor.model.movie.ImageData
 import org.jetbrains.exposed.v1.core.ReferenceOption
@@ -16,11 +18,7 @@ object SeasonTable : UuidTable("season") {
     val index = integer("index")
     val title = text("title")
     val description = text("description").nullable()
-    val poster = json<List<ImageData>>(
-        "poster",
-        from = { it.fromJsonNoContext() },
-        to = { it.toJsonNoContext() },
-    )
+    val poster = json<List<ImageData>>("poster")
 }
 
 @JsonSerializable

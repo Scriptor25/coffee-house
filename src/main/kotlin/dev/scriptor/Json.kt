@@ -594,7 +594,7 @@ fun parseJson(text: String): JsonNode {
 }
 
 context(provider: Provider?)
-private fun valueFromJson(
+private fun deserializeValue(
     name: String,
     node: JsonNode,
     type: KType,
@@ -648,7 +648,7 @@ private fun valueFromJson(
                     ?: error("cannot deserialize star-projected collection '$resolvedType'")
 
                 val values = node.mapIndexed { index, subnode ->
-                    valueFromJson(
+                    deserializeValue(
                         "$name[$index]",
                         subnode,
                         elementType,
@@ -690,9 +690,9 @@ private fun valueFromJson(
                             val propertyName = annotation.value.ifBlank { property.name }
 
                             val subnode = node[propertyName]
-                            val value = when (annotation.from) {
-                                FromJsonConverter::class -> {
-                                    valueFromJson(
+                            val value = when (annotation.deserialize) {
+                                JsonDeserializer::class -> {
+                                    deserializeValue(
                                         "$name.$propertyName",
                                         subnode,
                                         property.returnType,
@@ -701,7 +701,7 @@ private fun valueFromJson(
                                 }
 
                                 else -> {
-                                    val instance = annotation.from.createInstance()
+                                    val instance = annotation.deserialize.createInstance()
                                     instance(subnode)
                                 }
                             }
@@ -728,9 +728,9 @@ private fun valueFromJson(
                                 continue
                             }
 
-                            val value = when (annotation?.from) {
-                                null, FromJsonConverter::class -> {
-                                    valueFromJson(
+                            val value = when (annotation?.deserialize) {
+                                null, JsonDeserializer::class -> {
+                                    deserializeValue(
                                         "$name.$parameterName",
                                         subnode,
                                         parameter.type,
@@ -739,7 +739,7 @@ private fun valueFromJson(
                                 }
 
                                 else -> {
-                                    val instance = annotation.from.createInstance()
+                                    val instance = annotation.deserialize.createInstance()
                                     instance(subnode)
                                 }
                             }
@@ -769,8 +769,8 @@ private fun valueFromJson(
 }
 
 context(_: Provider?)
-fun JsonNode.valueFromJson(type: KType): Any? {
-    return valueFromJson(
+fun JsonNode.deserializeValue(type: KType): Any? {
+    return deserializeValue(
         "<root>",
         this,
         type,
@@ -779,16 +779,16 @@ fun JsonNode.valueFromJson(type: KType): Any? {
 }
 
 context(_: Provider?)
-inline fun <reified T> JsonNode.fromJson(): T {
-    return valueFromJson(typeOf<T>()) as T
+inline fun <reified T> JsonNode.deserialize(): T {
+    return deserializeValue(typeOf<T>()) as T
 }
 
-inline fun <reified T> JsonNode.fromJsonNoContext(): T {
-    return context(null) { valueFromJson(typeOf<T>()) as T }
+inline fun <reified T> JsonNode.deserializeNoContext(): T {
+    return context(null) { deserializeValue(typeOf<T>()) as T }
 }
 
 context(provider: Provider?)
-fun valueToJson(value: Any?, root: Boolean): JsonNode {
+private fun serializeValue(value: Any?, root: Boolean): JsonNode {
     when (value) {
         null -> return jsonNull()
         is Boolean -> return jsonOf(value)
@@ -819,7 +819,7 @@ fun valueToJson(value: Any?, root: Boolean): JsonNode {
 
         is Iterable<*> -> jsonArray {
             for (item in value) {
-                add(valueToJson(item, false))
+                add(serializeValue(item, false))
             }
         }
 
@@ -831,13 +831,13 @@ fun valueToJson(value: Any?, root: Boolean): JsonNode {
 
                     val propertyValue = property.getter.call(value)
 
-                    this[propertyName] = when (annotation.to) {
-                        ToJsonConverter::class -> {
-                            valueToJson(propertyValue, false)
+                    this[propertyName] = when (annotation.serialize) {
+                        JsonSerializer::class -> {
+                            serializeValue(propertyValue, false)
                         }
 
                         else -> {
-                            val instance = annotation.to.createInstance() as ToJsonConverter<Any?>
+                            val instance = annotation.serialize.createInstance() as JsonSerializer<Any?>
                             instance(propertyValue)
                         }
                     }
@@ -849,17 +849,22 @@ fun valueToJson(value: Any?, root: Boolean): JsonNode {
     }
 }
 
+context(provider: Provider?)
+fun serializeValue(value: Any?): JsonNode {
+    return serializeValue(value, true)
+}
+
 context(_: Provider?)
-inline fun <reified T> T.toJson(): JsonNode {
-    return valueToJson(this, true)
+inline fun <reified T> T.serialize(): JsonNode {
+    return serializeValue(this)
 }
 
-inline fun <reified T> T.toJsonNoContext(): JsonNode {
-    return context(null) { valueToJson(this, true) }
+inline fun <reified T> T.serializeNoContext(): JsonNode {
+    return context(null) { serializeValue(this) }
 }
 
-interface FromJsonConverter<T> : Converter<JsonNode, T>
-interface ToJsonConverter<T> : Converter<T, JsonNode>
+interface JsonDeserializer<T> : Converter<JsonNode, T>
+interface JsonSerializer<T> : Converter<T, JsonNode>
 
 @Retention(AnnotationRetention.RUNTIME)
 @Target(AnnotationTarget.CLASS)
@@ -869,14 +874,14 @@ annotation class JsonSerializable
 @Target(AnnotationTarget.VALUE_PARAMETER, AnnotationTarget.PROPERTY)
 annotation class JsonProperty(
     val value: String = "",
-    val from: KClass<FromJsonConverter<*>> = FromJsonConverter::class,
-    val to: KClass<ToJsonConverter<*>> = ToJsonConverter::class,
+    val deserialize: KClass<JsonDeserializer<*>> = JsonDeserializer::class,
+    val serialize: KClass<JsonSerializer<*>> = JsonSerializer::class,
 )
 
 inline fun <reified T : Any> Table.json(
     name: String,
-    crossinline from: (JsonNode) -> T,
-    crossinline to: (T) -> JsonNode,
+    crossinline deserialize: (JsonNode) -> T = { it.deserializeNoContext() },
+    crossinline serialize: (T) -> JsonNode = { it.serializeNoContext() },
 ): Column<T> {
     return registerColumn(name, object : ColumnType<T>() {
         override fun sqlType(): String {
@@ -886,13 +891,13 @@ inline fun <reified T : Any> Table.json(
         override fun valueFromDB(value: Any): T {
             return when (value) {
                 is T -> value
-                is String -> from(parseJson(value))
+                is String -> deserialize(parseJson(value))
                 else -> error("unexpected value of type ${value::class}")
             }
         }
 
         override fun notNullValueToDB(value: T): Any {
-            return to(value).toString()
+            return serialize(value).toString()
         }
     })
 }

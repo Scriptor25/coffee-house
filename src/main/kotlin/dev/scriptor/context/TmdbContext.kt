@@ -1152,7 +1152,7 @@ class TmdbContext {
             }
         }
 
-        val value = json.fromJson<T>()
+        val value = json.deserialize<T>()
         cache[uri] = value
         return value
     }
