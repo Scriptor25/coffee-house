@@ -28,7 +28,6 @@ import dev.scriptor.ui.component
 import dev.scriptor.ui.css.builder.*
 import dev.scriptor.ui.html.builder.HtmlButtonElementType
 import dev.scriptor.ui.html.builder.HtmlInputElementType
-import dev.scriptor.ui.js.JsExpression
 import dev.scriptor.ui.js.JsNull
 import dev.scriptor.ui.js.builder.JsNodeBuilder
 import org.jetbrains.exposed.v1.core.SortOrder
@@ -257,7 +256,9 @@ class DashboardRest {
         }
     }
 
-    fun <T> JsNodeBuilder<T>.emitQuerySubmit(input: JsExpression) {
+    fun <T> JsNodeBuilder<T>.emitQuerySubmit() {
+        val input = jsConst("input", document.querySelector("input[name=\"query\"]"))
+
         emit(
             window.sessionStorage.setItem(
                 "query.selection",
@@ -270,7 +271,9 @@ class DashboardRest {
         )
     }
 
-    fun <T> JsNodeBuilder<T>.emitQuerySelection(input: JsExpression) {
+    fun <T> JsNodeBuilder<T>.emitQuerySelection() {
+        val input = jsConst("input", document.querySelector("input[name=\"query\"]"))
+
         val selection = jsConst("selection", window.sessionStorage.getItem("query.selection"))
 
         jsIf(selection sne JsNull) {
@@ -708,11 +711,8 @@ class DashboardRest {
                                     value = decoded
                                 }
 
-                                on("submit") { (event) ->
-                                    val form = event["currentTarget"]
-                                    val input = form["querySelector"](jsString("input"))
-
-                                    emitQuerySubmit(input)
+                                on("submit") {
+                                    emitQuerySubmit()
                                 }
                             }
                         }
@@ -746,9 +746,7 @@ class DashboardRest {
             }
 
             script {
-                val input = document.querySelector("input[name=\"query\"]")
-
-                emitQuerySelection(input)
+                emitQuerySelection()
             }
         }.cache()
     }
@@ -936,7 +934,10 @@ class DashboardRest {
                                     name = "query"
                                     placeholder = "Search..."
                                     value = decoded
-                                    autofocus = true
+                                }
+
+                                on("submit") {
+                                    emitQuerySubmit()
                                 }
                             }
                         }
@@ -967,6 +968,10 @@ class DashboardRest {
 
             style {
                 globalStyle()
+            }
+
+            script {
+                emitQuerySelection()
             }
         }.cache()
     }
@@ -1572,7 +1577,10 @@ class DashboardRest {
                                     name = "query"
                                     placeholder = "Search..."
                                     value = decoded
-                                    autofocus = true
+                                }
+
+                                on("submit") {
+                                    emitQuerySubmit()
                                 }
                             }
                         }
@@ -1596,6 +1604,10 @@ class DashboardRest {
 
             style {
                 globalStyle()
+            }
+
+            script {
+                emitQuerySelection()
             }
         }.cache()
     }
