@@ -30,6 +30,7 @@ import dev.scriptor.ui.html.builder.HtmlButtonElementType
 import dev.scriptor.ui.html.builder.HtmlInputElementType
 import dev.scriptor.ui.js.JsNull
 import dev.scriptor.ui.js.builder.JsNodeBuilder
+import dev.scriptor.ui.js.proxy.HTMLElementProxy
 import org.jetbrains.exposed.v1.core.SortOrder
 import java.net.URLDecoder
 import kotlin.time.Clock
@@ -258,14 +259,15 @@ class DashboardRest {
 
     fun <T> JsNodeBuilder<T>.emitQuerySubmit() {
         val input = jsConst("input", document.querySelector("input[name=\"query\"]"))
+        val inputElement = HTMLElementProxy(input)
 
         emit(
             window.sessionStorage.setItem(
                 "query.selection",
                 json.stringify(jsObject {
-                    this["start"] = input["selectionStart"]
-                    this["end"] = input["selectionEnd"]
-                    this["direction"] = input["selectionDirection"]
+                    this["start"] = inputElement["selectionStart"]
+                    this["end"] = inputElement["selectionEnd"]
+                    this["direction"] = inputElement["selectionDirection"]
                 }),
             ),
         )
@@ -273,6 +275,7 @@ class DashboardRest {
 
     fun <T> JsNodeBuilder<T>.emitQuerySelection() {
         val input = jsConst("input", document.querySelector("input[name=\"query\"]"))
+        val inputElement = HTMLElementProxy(input)
 
         val selection = jsConst("selection", window.sessionStorage.getItem("query.selection"))
 
@@ -285,7 +288,7 @@ class DashboardRest {
             val end = parsed["end"]
             val direction = parsed["direction"]
 
-            emit(input["focus"]())
+            emit(inputElement.focus())
             emit(input["setSelectionRange"](start, end, direction))
         }
     }
@@ -304,16 +307,16 @@ class DashboardRest {
                     this["method"] = jsString("post")
                 },
             )
-            .then { (response) ->
+            .then { response ->
                 jsReturn(response["text"]())
             }
-            .then { (text) ->
+            .then { text ->
                 val origin = window.location.origin
                 val url = jsFormat("", "/resource/playback/", "/$playlist", values = listOf(origin, text))
 
                 jsReturn(url)
             }
-            .then { (url) ->
+            .then { url ->
                 jsIf(window.navigator.share) {
                     emit(
                         window.navigator.share(
