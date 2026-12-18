@@ -28,6 +28,8 @@ import dev.scriptor.ui.component
 import dev.scriptor.ui.css.builder.*
 import dev.scriptor.ui.html.builder.HtmlButtonElementType
 import dev.scriptor.ui.html.builder.HtmlInputElementType
+import dev.scriptor.ui.js.JsExpression
+import dev.scriptor.ui.js.JsNull
 import dev.scriptor.ui.js.builder.JsNodeBuilder
 import org.jetbrains.exposed.v1.core.SortOrder
 import java.net.URLDecoder
@@ -252,6 +254,36 @@ class DashboardRest {
                 maxWidth = "100%"
                 width = "100%"
             }
+        }
+    }
+
+    fun <T> JsNodeBuilder<T>.emitQuerySubmit(input: JsExpression) {
+        emit(
+            window.sessionStorage.setItem(
+                "query.selection",
+                json.stringify(jsObject {
+                    this["start"] = input["selectionStart"]
+                    this["end"] = input["selectionEnd"]
+                    this["direction"] = input["selectionDirection"]
+                }),
+            ),
+        )
+    }
+
+    fun <T> JsNodeBuilder<T>.emitQuerySelection(input: JsExpression) {
+        val selection = jsConst("selection", window.sessionStorage.getItem("query.selection"))
+
+        jsIf(selection sne JsNull) {
+            emit(window.sessionStorage.removeItem("query.selection"))
+
+            val parsed = jsConst("parsed", json.parse(selection))
+
+            val start = parsed["start"]
+            val end = parsed["end"]
+            val direction = parsed["direction"]
+
+            emit(input["focus"]())
+            emit(input["setSelectionRange"](start, end, direction))
         }
     }
 
@@ -674,7 +706,13 @@ class DashboardRest {
                                     name = "query"
                                     placeholder = "Search..."
                                     value = decoded
-                                    autofocus = true
+                                }
+
+                                on("submit") { (event) ->
+                                    val form = event["currentTarget"]
+                                    val input = form["querySelector"](jsString("input"))
+
+                                    emitQuerySubmit(input)
                                 }
                             }
                         }
@@ -705,6 +743,12 @@ class DashboardRest {
 
             style {
                 globalStyle()
+            }
+
+            script {
+                val input = document.querySelector("input[name=\"query\"]")
+
+                emitQuerySelection(input)
             }
         }.cache()
     }
