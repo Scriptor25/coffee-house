@@ -181,11 +181,13 @@ class TranscodingManager(
                 val input = Codec[CodecId(video.codec)]
                 val output = Codec[requirements.video]
 
+                val forceSoftwareDecode = video.codec in requirements.forceSoftwareDecode
+
                 val decodeDevices = Capabilities.getDevicesForDecoding(input)
                 val encodeDevices = Capabilities.getDevicesForEncoding(output)
 
                 val transcodeDevice = when {
-                    requirements.forceSoftwareDecode -> null
+                    forceSoftwareDecode -> null
                     else -> decodeDevices
                         .filter(encodeDevices::contains)
                         .toSortedSet(Capabilities::compare)
@@ -195,7 +197,7 @@ class TranscodingManager(
                 pipeline =
                     if (transcodeDevice == null) {
                         val decodeDevice = when {
-                            requirements.forceSoftwareDecode -> null
+                            forceSoftwareDecode -> null
                             else -> decodeDevices
                                 .toSortedSet(Capabilities::compare)
                                 .firstOrNull()

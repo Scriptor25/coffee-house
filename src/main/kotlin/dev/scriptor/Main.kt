@@ -137,7 +137,7 @@ fun main() {
     val targetAudioCodec = env["TARGET_AUDIO_CODEC"]?.lowercase() ?: "aac"
     val targetSubtitleCodec = env["TARGET_SUBTITLE_CODEC"]?.lowercase() ?: "webvtt"
 
-    val forceSoftwareDecode = env["FORCE_SOFTWARE_DECODE"].toBoolean()
+    val forceSoftwareDecode = env["FORCE_SOFTWARE_DECODE"]?.split(",").orEmpty().toSet()
 
     val ffmpeg = env["FFMPEG"] ?: "ffmpeg"
     val ffprobe = env["FFPROBE"] ?: "ffprobe"
