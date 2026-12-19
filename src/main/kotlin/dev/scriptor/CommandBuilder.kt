@@ -36,10 +36,20 @@ class CommandBuilder(
         }
 
         if (device == null) {
-            return pipeline.devices.flatMap { listOf("-init_hw_device", "${it.id}") }
+            return pipeline.devices.flatMap {
+                listOf(
+                    "-init_hw_device", "${it.id}",
+                    "-filter_hw_device", "${it.id}",
+                )
+            }
         }
 
-        return pipeline.devices.flatMap { listOf("-init_hw_device", "${it.id}:$device") }
+        return pipeline.devices.flatMap {
+            listOf(
+                "-init_hw_device", "${it.id}:$device",
+                "-filter_hw_device", "${it.id}",
+            )
+        }
     }
 
     private fun buildDecode(): List<String> {
