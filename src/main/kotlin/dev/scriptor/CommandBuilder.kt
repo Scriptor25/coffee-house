@@ -31,33 +31,20 @@ class CommandBuilder(
     }
 
     private fun buildDevices(): List<String> {
-        if (!enable) {
-            return emptyList()
-        }
-
-        if (device == null) {
-            return pipeline.devices.flatMap {
-                listOf(
-                    "-init_hw_device", "${it.id}",
-                    "-filter_hw_device", "${it.id}",
-                )
+        return when {
+            !enable -> emptyList()
+            else -> when (device) {
+                null -> pipeline.devices.flatMap { listOf("-init_hw_device", "${it.id}") }
+                else -> pipeline.devices.flatMap { listOf("-init_hw_device", "${it.id}:$device") }
             }
-        }
-
-        return pipeline.devices.flatMap {
-            listOf(
-                "-init_hw_device", "${it.id}:$device",
-                "-filter_hw_device", "${it.id}",
-            )
         }
     }
 
     private fun buildDecode(): List<String> {
-        if (!enable) {
-            return listOf("-i", input.absolutePathString())
+        return when {
+            !enable -> listOf("-i", input.absolutePathString())
+            else -> VideoDecoding(0, pipeline.decode.decoder) + listOf("-i", input.absolutePathString())
         }
-
-        return VideoDecoding(0, pipeline.decode.decoder) + listOf("-i", input.absolutePathString())
     }
 
     private fun buildFilter(): List<String> {
