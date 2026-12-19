@@ -29,11 +29,15 @@ sealed interface VideoDecoder : Decoder {
         val device: DeviceId? = null,
     ) : VideoDecoder {
 
-        override fun invoke(index: Int): List<String> =
-            if (device == null) emptyList()
-            else listOf(
+        override fun invoke(index: Int): List<String> = when (device) {
+            null -> listOf(
+                "-hwaccel", "none",
+            )
+
+            else -> listOf(
                 "-hwaccel", "$device",
                 "-hwaccel_output_format", "$device",
             )
+        }
     }
 }

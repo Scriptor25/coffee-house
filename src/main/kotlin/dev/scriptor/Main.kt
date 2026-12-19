@@ -137,6 +137,8 @@ fun main() {
     val targetAudioCodec = env["TARGET_AUDIO_CODEC"]?.lowercase() ?: "aac"
     val targetSubtitleCodec = env["TARGET_SUBTITLE_CODEC"]?.lowercase() ?: "webvtt"
 
+    val forceSoftwareDecode = env["FORCE_SOFTWARE_DECODE"].toBoolean()
+
     val ffmpeg = env["FFMPEG"] ?: "ffmpeg"
     val ffprobe = env["FFPROBE"] ?: "ffprobe"
 
@@ -163,6 +165,8 @@ fun main() {
     provider["target-video-codec"] = targetVideoCodec
     provider["target-audio-codec"] = targetAudioCodec
     provider["target-subtitle-codec"] = targetSubtitleCodec
+
+    provider["force-software-decode"] = forceSoftwareDecode
 
     provider["ffmpeg"] = ffmpeg
     provider["ffprobe"] = ffprobe
@@ -276,6 +280,7 @@ fun main() {
             CodecId(targetVideoCodec),
             CodecId(targetAudioCodec),
             CodecId(targetSubtitleCodec),
+            forceSoftwareDecode,
         ),
     )
     provider.set(transcoding)

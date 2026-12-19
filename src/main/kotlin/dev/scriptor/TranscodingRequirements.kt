@@ -8,4 +8,5 @@ data class TranscodingRequirements(
     val video: CodecId,
     val audio: CodecId,
     val subtitle: CodecId,
+    val forceSoftwareDecode: Boolean,
 )

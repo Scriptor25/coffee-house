@@ -95,8 +95,9 @@ class TranscodingManager(
             .firstOrNull()
             ?.id?.value
 
-        val videoDecoder =
-            if (decoder != null) when (val x = VideoDecoder.find(decoder)) {
+        val videoDecoder = when (decoder) {
+            null -> VideoDecoder.Null
+            else -> when (val x = VideoDecoder.find(decoder)) {
                 null -> {
                     log.warning("decoder '$decoder' not implemented")
                     VideoDecoder.Generic(decoder, input.id.value, device?.id?.value)
@@ -104,9 +105,10 @@ class TranscodingManager(
 
                 else -> x
             }
-            else VideoDecoder.Null
-        val videoEncoder =
-            if (encoder != null) when (val x = VideoEncoder.find(encoder)) {
+        }
+        val videoEncoder = when (encoder) {
+            null -> VideoEncoder.Null
+            else -> when (val x = VideoEncoder.find(encoder)) {
                 null -> {
                     log.warning("encoder '$encoder' not implemented")
                     VideoEncoder.Generic(encoder, output.id.value)
@@ -114,7 +116,7 @@ class TranscodingManager(
 
                 else -> x
             }
-            else VideoEncoder.Null
+        }
 
         return when (device) {
             null -> object : VideoBackend {
@@ -182,16 +184,22 @@ class TranscodingManager(
                 val decodeDevices = Capabilities.getDevicesForDecoding(input)
                 val encodeDevices = Capabilities.getDevicesForEncoding(output)
 
-                val transcodeDevice = decodeDevices
-                    .filter(encodeDevices::contains)
-                    .toSortedSet(Capabilities::compare)
-                    .firstOrNull()
+                val transcodeDevice = when {
+                    requirements.forceSoftwareDecode -> null
+                    else -> decodeDevices
+                        .filter(encodeDevices::contains)
+                        .toSortedSet(Capabilities::compare)
+                        .firstOrNull()
+                }
 
                 pipeline =
                     if (transcodeDevice == null) {
-                        val decodeDevice = decodeDevices
-                            .toSortedSet(Capabilities::compare)
-                            .firstOrNull()
+                        val decodeDevice = when {
+                            requirements.forceSoftwareDecode -> null
+                            else -> decodeDevices
+                                .toSortedSet(Capabilities::compare)
+                                .firstOrNull()
+                        }
                         val encodeDevice = encodeDevices
                             .toSortedSet(Capabilities::compare)
                             .firstOrNull()
