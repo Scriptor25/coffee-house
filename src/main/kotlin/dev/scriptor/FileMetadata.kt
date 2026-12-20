@@ -2,6 +2,7 @@ package dev.scriptor
 
 import dev.scriptor.model.media.*
 import dev.scriptor.server.Provider
+import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.select
 import java.nio.file.Files
 import java.nio.file.Path
@@ -124,6 +125,11 @@ fun getFileMetadata(path: Path) {
         ?: error("missing ffprobe")
     val log: Logger = provider.get()
         ?: error("missing log")
+
+    when (val media = sharedDb { Media.find { MediaTable.path eq path } }.singleOrNull()) {
+        null -> Unit
+        else -> media.delete()
+    }
 
     val attributes = Files.readAttributes(path, BasicFileAttributes::class.java)
 
@@ -314,12 +320,22 @@ fun getFileMetadata(paths: List<Path>) {
 
     val existing = sharedDb {
         MediaTable
-            .select(MediaTable.path)
-            .map { it[MediaTable.path] }
-            .toSet()
+            .select(MediaTable.path, MediaTable.modifiedAt)
+            .associate { it[MediaTable.path] to it[MediaTable.modifiedAt] }
     }
 
-    val revalidate = paths.filterNot { it in existing }
+    val revalidate = paths.filter {
+        when (val lastModifiedAt = existing[it]) {
+            null -> true
+            else -> {
+                val attributes = Files.readAttributes(it, BasicFileAttributes::class.java)
+
+                val modifiedAt = attributes.lastModifiedTime().toInstant().toKotlinInstant()
+
+                modifiedAt != lastModifiedAt
+            }
+        }
+    }
 
     val executor = Executors.newFixedThreadPool(
         minOf(
