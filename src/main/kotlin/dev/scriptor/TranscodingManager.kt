@@ -23,6 +23,7 @@ class TranscodingManager(
     private val log: Logger,
     private val ffmpeg: String,
     private val base: Path,
+    private val limit: StorageLimit?,
     private val requirements: TranscodingRequirements,
     private val allowed: Set<String> = setOf("2160p", "1440p", "1080p", "720p", "480p", "360p", "144p"),
 ) {
@@ -44,7 +45,7 @@ class TranscodingManager(
         val sourceHeight = item.height - (item.height % 2)
 
         val result = mutableListOf(
-            if (requirements.enable && sourceWidth != item.width || sourceHeight != item.height)
+            if (requirements.enable && (sourceWidth != item.width || sourceHeight != item.height))
                 ScaleVariant(
                     "original",
                     sourceWidth,

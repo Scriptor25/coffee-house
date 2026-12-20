@@ -125,6 +125,8 @@ fun main() {
     val data = Path(env["DATA"] ?: "/data")
     val cache = Path(env["CACHE"] ?: "/cache")
 
+    val cacheLimit = env["CACHE_LIMIT"]?.toLimit()
+
     val defaultUsername = env["USERNAME"]
     val defaultPassword = env["PASSWORD"]
 
@@ -153,6 +155,8 @@ fun main() {
 
     provider["data"] = data
     provider["cache"] = cache
+
+    provider["cache-limit"] = cacheLimit
 
     provider["username"] = defaultUsername
     provider["password"] = defaultPassword
@@ -274,6 +278,7 @@ fun main() {
         log,
         ffmpeg,
         cache,
+        cacheLimit,
         TranscodingRequirements(
             transcodingEnable,
             transcodingDevice,
