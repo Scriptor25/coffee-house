@@ -22,7 +22,8 @@ class UserRest {
         return sharedDb {
             User.new {
                 this.name = body.username
-                this.hash = body.password // TODO: generate password hash
+                // TODO: generate password hash
+                this.hash = body.password
                 this.role = body.role
             }
         }

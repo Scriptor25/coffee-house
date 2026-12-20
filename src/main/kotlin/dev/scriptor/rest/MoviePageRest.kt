@@ -70,7 +70,7 @@ class MoviePageRest {
                         elements = {
                             form({ htmlClass = "query" }) {
                                 input {
-                                    type = HtmlInputElementType.SEARCH
+                                    type = HtmlInputElementType.TEXT
                                     name = "query"
                                     placeholder = "Search..."
                                     value = decoded

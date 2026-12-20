@@ -9,7 +9,7 @@ import org.jetbrains.exposed.v1.dao.UuidEntityClass
 import kotlin.uuid.Uuid
 
 object UserTable : UuidTable("user") {
-    val name = text("name")
+    val name = text("name").uniqueIndex()
     val hash = text("hash")
     val role = text("role")
 }
@@ -31,6 +31,6 @@ class User(id: EntityID<Uuid>) : UuidEntity(id) {
     var role by UserTable.role
 
     override fun toString(): String {
-        return "User(id=$id, name=$name, hash=$hash, role=$role)"
+        return "User(id=$id, name=$name, role=$role)"
     }
 }

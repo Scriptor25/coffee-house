@@ -14,10 +14,7 @@ import dev.scriptor.model.other.OtherTable
 import dev.scriptor.model.show.Show
 import dev.scriptor.model.show.ShowTable
 import dev.scriptor.model.user.User
-import dev.scriptor.server.NoContentSignal
-import dev.scriptor.server.NotFoundSignal
-import dev.scriptor.server.ParameterList
-import dev.scriptor.server.UnauthorizedSignal
+import dev.scriptor.server.*
 import dev.scriptor.server.jvm.annotation.Controller
 import dev.scriptor.server.jvm.annotation.Get
 import dev.scriptor.server.jvm.annotation.Handle
@@ -220,7 +217,7 @@ class DashboardRest {
 
         val location = if (pathname == null) "/login" else "/login?next=$pathname"
 
-        return UnauthorizedSignal(
+        return FoundSignal(
             headers = ParameterList("location" to location),
         ).generate()
     }

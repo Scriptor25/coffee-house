@@ -15,12 +15,113 @@ import kotlin.time.Clock
 @Controller("/login")
 class LoginPageRest {
 
+    @Get("/", "text/html")
+    context(principal: Principal?)
+    fun getLogin(@QueryParameter next: String = "/"): Result {
+        if (principal != null) {
+            throw FoundSignal(
+                ParameterList(
+                    "location" to if (next.startsWith("/login")) "/" else next,
+                ),
+            )
+        }
+
+        return bundle {
+            html {
+                head {
+                    meta(charset = "utf-8")
+                    meta(name = "viewport", content = "width=device-width, initial-scale=1.0")
+                    link(rel = "manifest", href = "/manifest.json")
+                    title("Login")
+                }
+
+                body {
+                    main {
+                        h1 { +"Login" }
+
+                        form({
+                            htmlClass = "form"
+                            encType = "application/x-www-form-urlencoded"
+                            method = "post"
+                        }) {
+                            label {
+                                span { +"Username" }
+                                input {
+                                    type = HtmlInputElementType.TEXT
+                                    name = "username"
+                                    autoComplete = "username"
+                                    required = true
+                                    placeholder = "Username"
+                                }
+                            }
+                            label {
+                                span { +"Password" }
+                                input {
+                                    type = HtmlInputElementType.PASSWORD
+                                    name = "password"
+                                    autoComplete = "current-password"
+                                    required = true
+                                    placeholder = "Password"
+                                }
+                            }
+                            button({ type = HtmlButtonElementType.SUBMIT }) { +"Login" }
+                        }
+                    }
+                }
+            }
+
+            style {
+                globalStyle()
+
+                define("form.form") {
+                    display = CssDisplay.GRID
+                    gridTemplateColumns = "auto 1fr"
+                    gap = "10px"
+                    alignItems = CssAlignItems.CENTER
+
+                    maxWidth = "500px"
+
+                    define("label") {
+                        display = CssDisplay.CONTENTS
+
+                        define("input") {
+                            minWidth = "0"
+                            maxWidth = "100%"
+                            width = "auto"
+                        }
+                    }
+                }
+
+                define("@media (max-width:  719px)") {
+                    define("form.form") {
+                        display = CssDisplay.FLEX
+                        flexDirection = CssFlexDirection.COLUMN
+                        flexWrap = CssFlexWrap.NOWRAP
+                        alignItems = CssAlignItems.STRETCH
+                        justifyContent = CssJustifyContent.FLEX_START
+
+                        width = "100%"
+
+                        define("label") {
+                            display = CssDisplay.FLEX
+                            flexDirection = CssFlexDirection.COLUMN
+                            flexWrap = CssFlexWrap.NOWRAP
+                            alignItems = CssAlignItems.STRETCH
+                            justifyContent = CssJustifyContent.FLEX_START
+
+                            define("span") {
+                                display = CssDisplay.NONE
+                            }
+                        }
+                    }
+                }
+            }
+        }.cache()
+    }
+
     @Post("/", "application/x-www-form-urlencoded")
     context(_: Provider, sessions: SessionContext)
-    fun login(
-        @QueryParameter next: String = "/",
-        @Body body: String,
-    ): dev.scriptor.server.result.Result {
+    fun postLogin(@QueryParameter next: String = "/", @Body body: String): Result {
         val parameters = body
             .split("&")
             .map { it.trim().split("=", limit = 2) }
@@ -53,128 +154,5 @@ class LoginPageRest {
                 "location" to if (next.startsWith("/login")) "/" else next,
             ),
         ).generate()
-    }
-
-    @Get("/", "text/html")
-    context(principal: Principal?)
-    fun getLoginPage(
-        @QueryParameter next: String = "/",
-    ): Result {
-        if (principal != null) {
-            throw FoundSignal(
-                ParameterList(
-                    "location" to if (next.startsWith("/login")) "/" else next,
-                ),
-            )
-        }
-
-        return bundle {
-            html {
-                head {
-                    meta(charset = "utf-8")
-                    meta(name = "viewport", content = "width=device-width, initial-scale=1.0")
-                    link(rel = "manifest", href = "/manifest.json")
-                    title("Login")
-                }
-
-                body {
-                    main {
-                        h1 { +"Login" }
-
-                        form({
-                            htmlClass = "form"
-                            encType = "application/x-www-form-urlencoded"
-                            method = "post"
-                        }) {
-                            div({ htmlClass = "set" }) {
-                                label {
-                                    span { +"Username" }
-                                    input {
-                                        type = HtmlInputElementType.TEXT
-                                        name = "username"
-                                        autoComplete = "username"
-                                        required = true
-                                        placeholder = "Username"
-                                    }
-                                }
-                                label {
-                                    span { +"Password" }
-                                    input {
-                                        type = HtmlInputElementType.PASSWORD
-                                        name = "password"
-                                        autoComplete = "current-password"
-                                        required = true
-                                        placeholder = "Password"
-                                    }
-                                }
-                            }
-                            button({ type = HtmlButtonElementType.SUBMIT }) { +"Login" }
-                        }
-                    }
-                }
-            }
-
-            style {
-                globalStyle()
-
-                define("form.form") {
-                    display = CssDisplay.FLEX
-                    flexDirection = CssFlexDirection.COLUMN
-                    flexWrap = CssFlexWrap.NOWRAP
-                    alignItems = CssAlignItems.STRETCH
-                    justifyContent = CssJustifyContent.FLEX_START
-                    gap = "10px"
-
-                    define("div.set") {
-                        display = CssDisplay.GRID
-                        gridTemplateColumns = "auto 1fr"
-                        gap = "10px"
-                        alignItems = CssAlignItems.CENTER
-
-                        maxWidth = "500px"
-
-                        define("label") {
-                            display = CssDisplay.CONTENTS
-
-                            define("input") {
-                                minWidth = "0"
-                                maxWidth = "100%"
-                                width = "auto"
-                            }
-                        }
-                    }
-
-                    define("button") {
-                        marginRight = "auto"
-                    }
-                }
-
-                define("@media (max-width:  719px)") {
-                    define("form.form") {
-                        define("div.set") {
-                            display = CssDisplay.FLEX
-                            flexDirection = CssFlexDirection.COLUMN
-                            flexWrap = CssFlexWrap.NOWRAP
-                            alignItems = CssAlignItems.STRETCH
-                            justifyContent = CssJustifyContent.FLEX_START
-
-                            width = "100%"
-
-                            define("label") {
-                                display = CssDisplay.FLEX
-                                flexDirection = CssFlexDirection.COLUMN
-                                flexWrap = CssFlexWrap.NOWRAP
-                                alignItems = CssAlignItems.STRETCH
-                                justifyContent = CssJustifyContent.FLEX_START
-
-                                define("span") {
-                                    display = CssDisplay.NONE
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }.cache()
     }
 }
