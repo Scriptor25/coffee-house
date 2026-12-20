@@ -19,11 +19,13 @@ class CommandBuilder(
         this += listOf(
             ffmpeg,
             "-hide_banner",
+            "-loglevel", "verbose",
             "-y", // allow overriding existing files
         )
 
         this += buildDevices()
         this += buildDecode()
+        this += listOf("-i", input.absolutePathString())
         this += buildFilter()
         this += buildStreamMap()
         this += buildEncode()
@@ -42,8 +44,8 @@ class CommandBuilder(
 
     private fun buildDecode(): List<String> {
         return when {
-            !enable -> listOf("-i", input.absolutePathString())
-            else -> VideoDecoding(0, pipeline.decode.decoder) + listOf("-i", input.absolutePathString())
+            !enable -> emptyList()
+            else -> VideoDecoding(0, pipeline.decode.decoder)
         }
     }
 

@@ -8,7 +8,10 @@ data object VideoDecoding {
 
     operator fun invoke(index: Int, decoder: VideoDecoder): List<String> = when {
         decoder is VideoDecoder.Null -> emptyList()
-        else -> listOf("-c:v:$index", "${decoder.id}") + decoder(index)
+        else -> listOf(
+            "-c:v:$index", "${decoder.id}",
+            "-reinit_filter:v:$index", "0",
+        ) + decoder(index)
     }
 }
 
