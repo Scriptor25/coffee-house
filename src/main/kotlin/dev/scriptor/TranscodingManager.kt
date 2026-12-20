@@ -129,10 +129,7 @@ class TranscodingManager(
         media: Media,
         path: Path,
         success: Boolean,
-    ) {
-
-        reservations.remove(media.id.value)
-
+    ) = storageLock.withLock {
         when {
             !success -> path.deleteRecursively()
         }
@@ -148,6 +145,8 @@ class TranscodingManager(
                     }
                 }
         }
+
+        reservations.remove(media.id.value)
     }
 
     @OptIn(ExperimentalPathApi::class)
