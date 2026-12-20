@@ -172,7 +172,7 @@ class TranscodingManager(
         val entries = localDb {
             Transcoding
                 .all()
-                .filter { it.media !in media || it.access < cutoff }
+                .filter { it.media !in media || ((it.state == TranscodingState.FINISHED || it.state == TranscodingState.FAILED) && it.access < cutoff) }
                 .sortedBy { it.access }
                 .toList()
         }
@@ -460,7 +460,7 @@ class TranscodingManager(
         val entries = localDb {
             Transcoding
                 .all()
-                .filter { it.media !in media || it.access < cutoff }
+                .filter { it.media !in media || ((it.state == TranscodingState.FINISHED || it.state == TranscodingState.FAILED) && it.access < cutoff) }
                 .toList()
         }
 
