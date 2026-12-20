@@ -62,6 +62,8 @@ data class NewTranscodingTask(
     val enable: Boolean,
     val device: String?,
     val pipeline: Pipeline,
+    val reserve: () -> Boolean,
+    val free: (Boolean) -> Unit,
 ) : TranscodingTask {
 
     private companion object {
@@ -114,19 +116,24 @@ data class NewTranscodingTask(
             }
         }
 
-        if (path.exists())
-            return path
-        return null
+        return path.takeIf { it.exists() }
     }
 
-    context(_: Logger)
+    context(log: Logger)
     private fun run() {
-        if (!process()) {
-            state = TranscodingState.FAILED
-            return
+        val success = try {
+            process()
+        } catch (e: Exception) {
+            log.warning("transcoding task $id failed: ${e.message}")
+            false
         }
 
-        state = TranscodingState.FINISHED
+        state = when {
+            success -> TranscodingState.FINISHED
+            else -> TranscodingState.FAILED
+        }
+
+        free(success)
     }
 
     @OptIn(ExperimentalPathApi::class)
@@ -136,13 +143,24 @@ data class NewTranscodingTask(
         if (state != TranscodingState.CREATED)
             return
 
-        if (path.exists())
-            path.deleteRecursively()
-        path.createDirectories()
+        if (!reserve()) {
+            state = TranscodingState.FAILED
+            return
+        }
 
-        state = TranscodingState.PROCESSING
+        try {
+            if (path.exists())
+                path.deleteRecursively()
+            path.createDirectories()
 
-        Thread(group) { run() }.start()
+            state = TranscodingState.PROCESSING
+
+            Thread(group) { run() }.start()
+        } catch (e: Exception) {
+            state = TranscodingState.FAILED
+            free(false)
+            throw e
+        }
     }
 
     context(log: Logger)

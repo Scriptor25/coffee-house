@@ -196,7 +196,7 @@ class UserPageRest {
             role.isNullOrEmpty() || role !in setOf(UserRole.ADMIN, UserRole.USER) ->
                 throw BadRequestSignal(content = "invalid role")
 
-            username == defaultUsername || sharedDb { !User.find { UserTable.name eq username }.empty() } ->
+            username == defaultUsername || sharedDb { !User.find(UserTable.name eq username).empty() } ->
                 throw BadRequestSignal(content = "invalid username")
         }
 

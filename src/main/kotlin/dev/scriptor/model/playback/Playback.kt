@@ -27,6 +27,7 @@ object PlaybackTable : UuidTable("playback") {
 object PlaybackMediaTable : Table("playback_media") {
     val playback = reference("playback_id", PlaybackTable, onDelete = ReferenceOption.CASCADE)
     val media = reference("media_id", MediaTable, onDelete = ReferenceOption.CASCADE)
+    val index = integer("index")
     val title = text("title").nullable()
 
     override val primaryKey = PrimaryKey(playback, media)
@@ -67,7 +68,8 @@ class Playback(id: EntityID<Uuid>) : UuidEntity(id) {
     val items
         get() = PlaybackMediaTable
             .selectAll()
-            .where { PlaybackMediaTable.playback eq id }
+            .where(PlaybackMediaTable.playback eq id)
+            .orderBy(PlaybackMediaTable.index)
             .map { row ->
                 PlaybackItem(
                     row[PlaybackMediaTable.media].value,

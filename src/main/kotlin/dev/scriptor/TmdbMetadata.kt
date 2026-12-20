@@ -68,7 +68,7 @@ fun getMovieMetadata(
     val movie = when (val entity = sharedDb {
         Movie
             .find(MovieTable.path eq node.path)
-            .firstOrNull()
+            .singleOrNull()
     }) {
         null -> {
             val match = TMDB_ID_REGEX.matchEntire(node.path.name)
@@ -163,7 +163,7 @@ fun getEpisodeMetadata(
     val episode = when (val entity = sharedDb {
         Episode
             .find(EpisodeTable.path eq path)
-            .firstOrNull()
+            .singleOrNull()
     }) {
         null -> {
             val showId = show.tmdbId
@@ -237,7 +237,7 @@ fun getSeasonMetadata(
     val season = when (val entity = sharedDb {
         Season
             .find(SeasonTable.path eq node.path)
-            .firstOrNull()
+            .singleOrNull()
     }) {
         null -> {
             val showId = show.tmdbId
@@ -468,7 +468,7 @@ fun getOtherMetadata(path: Path): Other {
     when (val other = sharedDb {
         Other
             .find(OtherTable.path eq path)
-            .firstOrNull()
+            .singleOrNull()
     }) {
         null -> Unit
         else -> return other

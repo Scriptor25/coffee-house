@@ -8,15 +8,22 @@ import dev.scriptor.model.TranscodingState
 import dev.scriptor.model.TranscodingTable
 import dev.scriptor.model.ffmpeg.*
 import dev.scriptor.model.media.Media
+import dev.scriptor.model.media.MediaTable
 import dev.scriptor.model.media.VideoTrack
 import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.jdbc.select
+import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.locks.ReentrantLock
 import java.util.logging.Logger
+import kotlin.concurrent.withLock
 import kotlin.io.path.ExperimentalPathApi
 import kotlin.io.path.deleteRecursively
 import kotlin.io.path.div
+import kotlin.io.path.notExists
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.hours
 import kotlin.uuid.Uuid
 
 class TranscodingManager(
@@ -39,6 +46,153 @@ class TranscodingManager(
 
     private val group = ThreadGroup("transcoding")
     private val tasks: MutableMap<Uuid, TranscodingTask> = ConcurrentHashMap()
+
+    private val evictionAge = 1.hours
+
+    private val storageLock = ReentrantLock()
+    private val reservations = mutableMapOf<Uuid, Long>()
+
+    private val reservedBytes: Long
+        get() = reservations.values.sum()
+
+    private val committedBytes: Long
+        get() {
+            val entries = localDb {
+                Transcoding
+                    .all()
+                    .filter { it.state == TranscodingState.FINISHED }
+                    .map { it.path }
+            }
+
+            return entries.sumOf(::directorySize)
+        }
+
+    private fun directorySize(path: Path): Long {
+        if (path.notExists()) return 0L
+
+        return Files.walk(path).use { paths ->
+            paths
+                .filter(Files::isRegularFile)
+                .mapToLong(Files::size)
+                .sum()
+        }
+    }
+
+    private fun estimateSize(
+        media: Media,
+        video: VideoTrack?,
+        variants: List<Variant>,
+    ): Long = sharedDb {
+        val videoBitrate = variants.sumOf {
+            when (it) {
+                is OriginalVariant -> video?.bitRate ?: 0L
+                is ScaleVariant -> it.bitrate
+            }
+        }
+
+        val audioBitrate = media.audio.sumOf { it.bitRate }
+
+        val totalBitrate = videoBitrate + audioBitrate
+
+        val estimated = media.duration.toLong() * totalBitrate / 8.0 * 1.3
+
+        maxOf(estimated.toLong(), media.size)
+    }
+
+    private fun reserve(
+        media: Media,
+        required: Long,
+    ): Boolean = storageLock.withLock {
+        val capacity = limit?.value
+            ?: return true
+
+        if (required > capacity) {
+            log.warning("transcoding ${media.id.value} exceeds cache capacity")
+            return false
+        }
+
+        evictUntilAvailable(required, capacity)
+
+        val used = reservedBytes + committedBytes
+
+        if (used + required > capacity) {
+            log.warning("not enough cache space for ${media.id.value}")
+            return false
+        }
+
+        reservations[media.id.value] = required
+        return true
+    }
+
+    @OptIn(ExperimentalPathApi::class)
+    private fun free(
+        media: Media,
+        path: Path,
+        success: Boolean,
+    ) {
+
+        reservations.remove(media.id.value)
+
+        when {
+            !success -> path.deleteRecursively()
+        }
+
+        localDb {
+            Transcoding
+                .find(TranscodingTable.media eq media.id.value)
+                .singleOrNull()
+                ?.let {
+                    it.state = when {
+                        success -> TranscodingState.FINISHED
+                        else -> TranscodingState.FAILED
+                    }
+                }
+        }
+    }
+
+    @OptIn(ExperimentalPathApi::class)
+    private fun evictUntilAvailable(
+        required: Long,
+        capacity: Long,
+    ) {
+        var used = reservedBytes + committedBytes
+
+        if (used + required <= capacity)
+            return
+
+        val cutoff = Clock.System.now() - evictionAge
+
+        val media = sharedDb {
+            MediaTable
+                .select(MediaTable.id)
+                .map { it[MediaTable.id].value }
+                .toSet()
+        }
+
+        val entries = localDb {
+            Transcoding
+                .all()
+                .filter { it.media !in media || it.access < cutoff }
+                .sortedBy { it.access }
+                .toList()
+        }
+
+        for (entry in entries) {
+            if (used + required <= capacity)
+                break
+
+            val size = directorySize(entry.path)
+
+            entry.path.deleteRecursively()
+            localDb { entry.delete() }
+
+            used -= size
+
+            tasks.remove(entry.media)
+
+            log.info("evicted transcoding cache entry ${entry.media}")
+        }
+    }
 
     private fun variants(item: VideoTrack): List<Variant> {
         val sourceWidth = item.width - (item.width % 2)
@@ -226,6 +380,8 @@ class TranscodingManager(
             }
         }
 
+        val estimatedSize = estimateSize(media, video, variants)
+
         return NewTranscodingTask(
             media,
             path,
@@ -236,6 +392,8 @@ class TranscodingManager(
             requirements.enable,
             requirements.device,
             pipeline,
+            { reserve(media, estimatedSize) },
+            { success -> free(media, path, success) },
         )
     }
 
@@ -246,7 +404,7 @@ class TranscodingManager(
         val entry = localDb {
             Transcoding
                 .find(TranscodingTable.media eq media.id.value)
-                .firstOrNull()
+                .singleOrNull()
                 ?: Transcoding.new {
                     this.media = media.id.value
                     this.path = base / key.toString()
@@ -290,12 +448,19 @@ class TranscodingManager(
 
     @OptIn(ExperimentalPathApi::class)
     fun cleanup() {
-        val now = Clock.System.now()
+        val cutoff = Clock.System.now() - 12.hours
+
+        val media = sharedDb {
+            MediaTable
+                .select(MediaTable.id)
+                .map { it[MediaTable.id].value }
+                .toSet()
+        }
 
         val entries = localDb {
             Transcoding
                 .all()
-                .filter { it.media == null || (now - it.access).inWholeHours > 12 }
+                .filter { it.media !in media || it.access < cutoff }
                 .toList()
         }
 

@@ -37,7 +37,7 @@ class PlaybackContext {
             random.nextBytes(bytes)
 
             val token = base64.encode(bytes)
-            if (!sharedDb { Playback.find { PlaybackTable.token eq token }.empty() })
+            if (!sharedDb { Playback.find(PlaybackTable.token eq token).empty() })
                 continue
 
             sharedDb {
@@ -49,9 +49,10 @@ class PlaybackContext {
                     this.expiresAt = expiresAt
                 }
 
-                PlaybackMediaTable.batchInsert(items) { item ->
+                PlaybackMediaTable.batchInsert(items.withIndex()) { (index, item) ->
                     this[PlaybackMediaTable.playback] = playback.id
                     this[PlaybackMediaTable.media] = item.id
+                    this[PlaybackMediaTable.index] = index
                     this[PlaybackMediaTable.title] = item.title
                 }
             }
@@ -64,7 +65,7 @@ class PlaybackContext {
         val instant = Clock.System.now()
 
         return sharedDb {
-            when (val playback = Playback.find { PlaybackTable.token eq token }.singleOrNull()) {
+            when (val playback = Playback.find(PlaybackTable.token eq token).singleOrNull()) {
                 null -> null
 
                 else if (playback.expiresAt - instant).isNegative() -> {
@@ -77,18 +78,6 @@ class PlaybackContext {
         }
     }
 
-    fun deletePlayback(token: String): Boolean {
-        return sharedDb {
-            when (val playback = Playback.find { PlaybackTable.token eq token }.singleOrNull()) {
-                null -> false
-                else -> {
-                    playback.delete()
-                    true
-                }
-            }
-        }
-    }
-
     fun cleanup() {
         val instant = Clock.System.now()
 
@@ -96,7 +85,7 @@ class PlaybackContext {
             Playback
                 .all()
                 .forUpdate()
-                .filter { (it.expiresAt - instant).isNegative() }
+                .filter { it.expiresAt < instant }
                 .forEach { it.delete() }
         }
     }

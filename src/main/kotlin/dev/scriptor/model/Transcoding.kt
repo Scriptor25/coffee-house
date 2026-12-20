@@ -16,7 +16,7 @@ enum class TranscodingState {
 }
 
 object TranscodingTable : UuidTable("transcoding") {
-    val media = uuid("media_id").nullable()
+    val media = uuid("media_id")
     val path = path("path")
     val state = enumeration("state", TranscodingState::class)
     val access = instant("access")

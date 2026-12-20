@@ -342,7 +342,7 @@ fun main() {
         server.register(
             "cleanup-transcoding",
             Duration.ZERO,
-            ofHours(24L).toKotlinDuration()
+            ofHours(12L).toKotlinDuration()
         ) {
             val context: TranscodingManager = provider.get()
                 ?: error("missing transcoding manager")
@@ -369,7 +369,7 @@ fun scanFilesystem(root: Path) {
 
     sharedDb {
         Media
-            .find { MediaTable.path notInList paths }
+            .find(MediaTable.path notInList paths)
             .forEach { it.delete() }
     }
 

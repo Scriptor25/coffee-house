@@ -126,7 +126,11 @@ fun getFileMetadata(path: Path) {
     val log: Logger = provider.get()
         ?: error("missing log")
 
-    when (val media = sharedDb { Media.find { MediaTable.path eq path }.singleOrNull() }) {
+    when (val media = sharedDb {
+        Media
+            .find(MediaTable.path eq path)
+            .singleOrNull()
+    }) {
         null -> Unit
         else -> sharedDb { media.delete() }
     }

@@ -54,8 +54,8 @@ class SessionContext {
         } else {
             val user = sharedDb {
                 User
-                    .find { UserTable.name eq username }
-                    .firstOrNull()
+                    .find(UserTable.name eq username)
+                    .singleOrNull()
             } ?: return null
 
             id = user.id.value
