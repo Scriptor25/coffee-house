@@ -6,32 +6,112 @@ import dev.scriptor.server.jvm.annotation.PathParameter
 import dev.scriptor.server.result.Result
 import dev.scriptor.server.result.StringResult
 
+object AsciiText {
+
+    fun format(
+        text: String,
+        width: Int,
+        headline: String? = null,
+        padding: Int = 1,
+        corner: String = "+",
+        vertical: String = "|",
+        horizontal: String = "-",
+    ): String {
+        require(width > padding * 2)
+
+        val contentWidth = width - padding * 2
+        val lines = text.split("\n").flatMap {
+            wrap(it, contentWidth)
+        }
+
+        val border = if (headline == null) {
+            corner + horizontal.repeat(width) + corner
+        } else {
+            require(headline.length + 2 <= width) {
+                "Headline is too long for the specified width."
+            }
+
+            val remaining = width - headline.length - 2
+            val left = remaining / 2
+            val right = remaining - left
+
+            corner + horizontal.repeat(left) + " $headline " + horizontal.repeat(right) + corner
+        }
+
+        return buildList {
+            add(border)
+
+            lines.forEach { line ->
+                add(vertical + " ".repeat(padding) + line.padEnd(contentWidth) + " ".repeat(padding) + vertical)
+            }
+
+            add(corner + horizontal.repeat(width) + corner)
+        }.joinToString("\n")
+    }
+
+    private fun wrap(text: String, width: Int): List<String> {
+        if (text.isEmpty()) return listOf("")
+
+        val result = mutableListOf<String>()
+        var line = ""
+
+        for (word in text.trim().split(Regex("\\s+"))) {
+            if (word.length > width) {
+                if (line.isNotEmpty()) {
+                    result.add(line)
+                    line = ""
+                }
+
+                word.chunked(width).dropLast(1).forEach(result::add)
+                line = word.takeLast(word.length % width)
+                    .ifEmpty { word.takeLast(width) }
+
+                continue
+            }
+
+            val candidate = if (line.isEmpty()) word else "$line $word"
+
+            if (candidate.length > width) {
+                result.add(line)
+                line = word
+            } else {
+                line = candidate
+            }
+        }
+
+        if (line.isNotEmpty()) result.add(line)
+
+        return result
+    }
+}
+
 @Controller("/")
 class BouncerRest {
 
     fun bounce(path: List<String>): Result = bounce(path.joinToString(separator = "/", prefix = "/"))
 
-    fun bounce(pathname: String): Result = StringResult(
-        statusCode = 418,
-        statusText = "I'm a Teapot",
-        contentType = "text/plain",
-        value = """
-            +------------------------------------------------------+
-            | You tried to reach '$pathname', which is clearly NOT |
-            | part of this servers infrastructure. So we have a    |
-            | message just for you:                                |
-            +------------------------------------------------------+
-            
-            === WE ARE NOT WORDPRESS, SO PLEASE SHUT THE FUCK UP ===
-            = This is to all the bots, scripts and stupid people   =
-            = that think they can just crawl through half the      =
-            = internet to collect data about vulnerable systems,   =
-            = wasting precious bandwidth and time. My bandwidth    =
-            = and time. So please, please, please, just SHUT THE   =
-            = FUCK UP and leave this server alone. Thank you.      =
-            ========================================================
-        """.trimIndent()
-    )
+    fun bounce(pathname: String): Result {
+        val header = AsciiText.format(
+            text = "You tried to reach '$pathname', which is clearly NOT part of this servers infrastructure. So we have a message just for you:",
+            width = 60,
+        )
+
+        val message = AsciiText.format(
+            text = "This is to all the bots, scripts and stupid people that think they can just crawl through half the internet to collect data about vulnerable systems, wasting precious bandwidth and time. It's my bandwidth and time, by the way. I'm the one paying for it. So please, please, please, just SHUT THE FUCK UP and leave this server alone. Thank you.",
+            width = 60,
+            headline = "WE ARE NOT WORDPRESS, SO PLEASE SHUT THE FUCK UP",
+            corner = "=",
+            vertical = "=",
+            horizontal = "=",
+        )
+
+        return StringResult(
+            statusCode = 418,
+            statusText = "I'm a Teapot",
+            contentType = "text/plain",
+            value = "$header\n\n$message"
+        )
+    }
 
     @Get("/wp-content")
     fun getWordpressContent(): Result = bounce("/wp-content")

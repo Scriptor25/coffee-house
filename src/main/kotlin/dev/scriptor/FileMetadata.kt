@@ -126,9 +126,9 @@ fun getFileMetadata(path: Path) {
     val log: Logger = provider.get()
         ?: error("missing log")
 
-    when (val media = sharedDb { Media.find { MediaTable.path eq path } }.singleOrNull()) {
+    when (val media = sharedDb { Media.find { MediaTable.path eq path }.singleOrNull() }) {
         null -> Unit
-        else -> media.delete()
+        else -> sharedDb { media.delete() }
     }
 
     val attributes = Files.readAttributes(path, BasicFileAttributes::class.java)
@@ -332,7 +332,7 @@ fun getFileMetadata(paths: List<Path>) {
 
                 val modifiedAt = attributes.lastModifiedTime().toInstant().toKotlinInstant()
 
-                modifiedAt != lastModifiedAt
+                modifiedAt.epochSeconds != lastModifiedAt.epochSeconds
             }
         }
     }
