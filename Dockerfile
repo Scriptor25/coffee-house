@@ -19,4 +19,4 @@ COPY build/coffee-house/coffee-house-1.0.0.jar app.jar
 
 EXPOSE 8080
 
-ENTRYPOINT ["java", "--add-modules", "jdk.incubator.vector", "-jar", "app.jar"]
+ENTRYPOINT ["java", "--add-modules", "jdk.incubator.vector", "--enable-native-access=ALL-UNNAMED", "-jar", "app.jar"]
