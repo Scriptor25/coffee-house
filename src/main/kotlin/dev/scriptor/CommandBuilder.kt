@@ -1,5 +1,6 @@
 package dev.scriptor
 
+import dev.scriptor.model.ffmpeg.Device
 import dev.scriptor.pipeline.AudioPipeline
 import dev.scriptor.pipeline.SubtitlePipeline
 import dev.scriptor.pipeline.VideoPipeline
@@ -36,27 +37,17 @@ class CommandBuilder(
     }
 
     private fun buildDevices(): List<String> {
+        val devices: Set<Device> =
+            buildSet {
+                this += videoPipeline.devices
+                this += audioPipelines.values.flatMap { it.devices }
+                this += subtitlePipelines.values.flatMap { it.devices }
+            }
+
         return when {
             enable -> when (device) {
-                null -> buildList {
-                    this += videoPipeline.devices.flatMap { listOf("-init_hw_device", "${it.id}") }
-                    this += audioPipelines.values.flatMap { audioPipeline ->
-                        audioPipeline.devices.flatMap { listOf("-init_hw_device", "${it.id}") }
-                    }
-                    this += subtitlePipelines.values.flatMap { subtitlePipeline ->
-                        subtitlePipeline.devices.flatMap { listOf("-init_hw_device", "${it.id}") }
-                    }
-                }
-
-                else -> buildList {
-                    this += videoPipeline.devices.flatMap { listOf("-init_hw_device", "${it.id}:$device") }
-                    this += audioPipelines.values.flatMap { audioPipeline ->
-                        audioPipeline.devices.flatMap { listOf("-init_hw_device", "${it.id}:$device") }
-                    }
-                    this += subtitlePipelines.values.flatMap { subtitlePipeline ->
-                        subtitlePipeline.devices.flatMap { listOf("-init_hw_device", "${it.id}:$device") }
-                    }
-                }
+                null -> devices.flatMap { listOf("-init_hw_device", "${it.id}") }
+                else -> devices.flatMap { listOf("-init_hw_device", "${it.id}:$device") }
             }
 
             else -> emptyList()
@@ -147,30 +138,30 @@ class CommandBuilder(
     }
 
     private fun buildEncode(): List<String> {
-        return outputs.flatMap {
-            when (it) {
-                is VideoOutput -> buildVideoEncode(it)
-                is AudioOutput -> buildAudioEncode(it)
-                is SubtitleOutput -> buildSubtitleEncode(it)
+        return outputs.flatMapIndexed { index, output ->
+            when (output) {
+                is VideoOutput -> buildVideoEncode(index, output)
+                is AudioOutput -> buildAudioEncode(index, output)
+                is SubtitleOutput -> buildSubtitleEncode(index, output)
             }
         }
     }
 
-    private fun buildVideoEncode(output: VideoOutput): List<String> =
-        output.encoding(output.source, videoPipeline.encode.encoder)
+    private fun buildVideoEncode(index: Int, output: VideoOutput): List<String> =
+        output.encoding(index, videoPipeline.encode.encoder)
 
-    private fun buildAudioEncode(output: AudioOutput): List<String> {
+    private fun buildAudioEncode(index: Int, output: AudioOutput): List<String> {
         val source = output.source
         val audioPipeline = audioPipelines[source]
             ?: error("missing audio pipeline for track $source")
-        return output.encoding(source, audioPipeline.encode.encoder)
+        return output.encoding(index, audioPipeline.encode.encoder)
     }
 
-    private fun buildSubtitleEncode(output: SubtitleOutput): List<String> {
+    private fun buildSubtitleEncode(index: Int, output: SubtitleOutput): List<String> {
         val source = output.source
         val subtitlePipeline = subtitlePipelines[source]
             ?: error("missing subtitle pipeline for track $source")
-        return output.encoding(source, subtitlePipeline.encode.encoder)
+        return output.encoding(index, subtitlePipeline.encode.encoder)
     }
 
     private fun buildVariantMap(): String {
