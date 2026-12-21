@@ -17,11 +17,11 @@ sealed interface NvidiaVideoEncoder : VideoEncoder {
     }
 
     fun preset(profile: Profile): String = when (profile) {
-        Profile.ARCHIVAL -> "p1"
-        Profile.HIGH -> "p3"
+        Profile.ARCHIVAL -> "p7"
+        Profile.HIGH -> "p6"
         Profile.MEDIUM -> "p5"
-        Profile.LOW -> "p6"
-        Profile.POTATO -> "p7"
+        Profile.LOW -> "p3"
+        Profile.POTATO -> "p1"
     }
 
     data object AV1 : NvidiaVideoEncoder {
