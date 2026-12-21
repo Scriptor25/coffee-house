@@ -12,14 +12,14 @@ sealed interface SubtitleDecoder : Decoder {
         }
     }
 
-    operator fun invoke(index: Int): List<String>
+    operator fun invoke(source: Int): List<String>
 
     data object Null : SubtitleDecoder {
 
         override val id = ImplementationId("null")
         override val codec = CodecId("null")
 
-        override fun invoke(index: Int): List<String> = error("null")
+        override fun invoke(source: Int): List<String> = error("null")
     }
 
     data class Generic(
@@ -27,6 +27,6 @@ sealed interface SubtitleDecoder : Decoder {
         override val codec: CodecId,
     ) : SubtitleDecoder {
 
-        override fun invoke(index: Int): List<String> = emptyList()
+        override fun invoke(source: Int): List<String> = emptyList()
     }
 }

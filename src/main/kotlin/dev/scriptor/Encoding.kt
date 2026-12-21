@@ -6,12 +6,12 @@ import dev.scriptor.encoder.video.VideoEncoder
 
 sealed interface VideoEncoding {
 
-    operator fun invoke(index: Int, encoder: VideoEncoder): List<String>
+    operator fun invoke(source: Int, encoder: VideoEncoder): List<String>
 
     data object Copy : VideoEncoding {
 
-        override fun invoke(index: Int, encoder: VideoEncoder): List<String> =
-            listOf("-c:v:$index", "copy")
+        override fun invoke(source: Int, encoder: VideoEncoder): List<String> =
+            listOf("-c:$source", "copy")
     }
 
     data class Transcode(
@@ -19,19 +19,19 @@ sealed interface VideoEncoding {
         val bitrate: Long,
     ) : VideoEncoding {
 
-        override fun invoke(index: Int, encoder: VideoEncoder): List<String> =
-            listOf("-c:v:$index", "${encoder.id}") + encoder(index, profile, bitrate)
+        override fun invoke(source: Int, encoder: VideoEncoder): List<String> =
+            listOf("-c:$source", "${encoder.id}") + encoder(source, profile, bitrate)
     }
 }
 
 sealed interface AudioEncoding {
 
-    operator fun invoke(index: Int, encoder: AudioEncoder): List<String>
+    operator fun invoke(source: Int, encoder: AudioEncoder): List<String>
 
     data object Copy : AudioEncoding {
 
-        override fun invoke(index: Int, encoder: AudioEncoder): List<String> =
-            listOf("-c:a:$index", "copy")
+        override fun invoke(source: Int, encoder: AudioEncoder): List<String> =
+            listOf("-c:$source", "copy")
     }
 
     data class Transcode(
@@ -39,24 +39,24 @@ sealed interface AudioEncoding {
         val channels: Int,
     ) : AudioEncoding {
 
-        override fun invoke(index: Int, encoder: AudioEncoder): List<String> =
-            listOf("-c:a:$index", "${encoder.id}") + encoder(index, profile, channels)
+        override fun invoke(source: Int, encoder: AudioEncoder): List<String> =
+            listOf("-c:$source", "${encoder.id}") + encoder(source, profile, channels)
     }
 }
 
 sealed interface SubtitleEncoding {
 
-    operator fun invoke(index: Int, encoder: SubtitleEncoder): List<String>
+    operator fun invoke(source: Int, encoder: SubtitleEncoder): List<String>
 
     data object Copy : SubtitleEncoding {
 
-        override fun invoke(index: Int, encoder: SubtitleEncoder): List<String> =
-            listOf("-c:s:$index", "copy")
+        override fun invoke(source: Int, encoder: SubtitleEncoder): List<String> =
+            listOf("-c:$source", "copy")
     }
 
     data object Transcode : SubtitleEncoding {
 
-        override fun invoke(index: Int, encoder: SubtitleEncoder): List<String> =
-            listOf("-c:s:$index", "${encoder.id}") + encoder(index)
+        override fun invoke(source: Int, encoder: SubtitleEncoder): List<String> =
+            listOf("-c:$source", "${encoder.id}") + encoder(source)
     }
 }

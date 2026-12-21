@@ -14,14 +14,14 @@ sealed interface SubtitleEncoder : Encoder {
         }
     }
 
-    operator fun invoke(index: Int): List<String>
+    operator fun invoke(source: Int): List<String>
 
     data object Null : SubtitleEncoder {
 
         override val id = ImplementationId("null")
         override val codec = CodecId("null")
 
-        override fun invoke(index: Int): List<String> = error("null")
+        override fun invoke(source: Int): List<String> = error("null")
     }
 
     data class Generic(
@@ -29,7 +29,7 @@ sealed interface SubtitleEncoder : Encoder {
         override val codec: CodecId,
     ) : SubtitleEncoder {
 
-        override fun invoke(index: Int): List<String> = emptyList()
+        override fun invoke(source: Int): List<String> = emptyList()
     }
 
     data object WebVtt : SubtitleEncoder {
@@ -37,6 +37,6 @@ sealed interface SubtitleEncoder : Encoder {
         override val id = ImplementationId("webvtt")
         override val codec = CodecId("webvtt")
 
-        override fun invoke(index: Int): List<String> = emptyList()
+        override fun invoke(source: Int): List<String> = emptyList()
     }
 }

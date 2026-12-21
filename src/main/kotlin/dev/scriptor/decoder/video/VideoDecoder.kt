@@ -13,14 +13,14 @@ sealed interface VideoDecoder : Decoder {
         }
     }
 
-    operator fun invoke(index: Int): List<String>
+    operator fun invoke(source: Int): List<String>
 
     data object Null : VideoDecoder {
 
         override val id = ImplementationId("null")
         override val codec = CodecId("null")
 
-        override fun invoke(index: Int): List<String> = error("null")
+        override fun invoke(source: Int): List<String> = error("null")
     }
 
     data class Generic(
@@ -29,7 +29,7 @@ sealed interface VideoDecoder : Decoder {
         val device: DeviceId? = null,
     ) : VideoDecoder {
 
-        override fun invoke(index: Int): List<String> = when (device) {
+        override fun invoke(source: Int): List<String> = when (device) {
             null -> listOf(
                 "-hwaccel", "none",
             )

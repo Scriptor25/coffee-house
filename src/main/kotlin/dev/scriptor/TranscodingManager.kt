@@ -13,7 +13,9 @@ import dev.scriptor.model.Transcoding
 import dev.scriptor.model.TranscodingState
 import dev.scriptor.model.TranscodingTable
 import dev.scriptor.model.ffmpeg.*
-import dev.scriptor.model.media.*
+import dev.scriptor.model.media.Media
+import dev.scriptor.model.media.MediaTable
+import dev.scriptor.model.media.VideoTrack
 import dev.scriptor.pipeline.AudioPipeline
 import dev.scriptor.pipeline.SubtitlePipeline
 import dev.scriptor.pipeline.VideoPipeline
@@ -489,21 +491,12 @@ class TranscodingManager(
             }
         }
 
-        val audioPipeline = when {
-            audio.isEmpty() ->
-                AudioPipeline(object : AudioBackend {
-                    override val device = null
-                    override val decoder = AudioDecoder.Null
-                    override val encoder = AudioEncoder.Null
-                })
-
-            else -> localDb {
-                val codec = audio.map(AudioTrack::codec).distinct().single()
-
-                val input = Codec[CodecId(codec)]
+        val audioPipelines = audio.associate { track ->
+            track.index to localDb {
+                val input = Codec[CodecId(track.codec)]
                 val output = Codec[requirements.audio]
 
-                val forceSoftwareDecode = codec in requirements.forceSoftwareDecode
+                val forceSoftwareDecode = track.codec in requirements.forceSoftwareDecode
 
                 val decodeDevices = Capabilities.getDevicesForDecoding(input)
                 val encodeDevices = Capabilities.getDevicesForEncoding(output)
@@ -549,21 +542,12 @@ class TranscodingManager(
             }
         }
 
-        val subtitlePipeline = when {
-            subtitles.isEmpty() ->
-                SubtitlePipeline(object : SubtitleBackend {
-                    override val device = null
-                    override val decoder = SubtitleDecoder.Null
-                    override val encoder = SubtitleEncoder.Null
-                })
-
-            else -> localDb {
-                val codec = subtitles.map(SubtitleTrack::codec).distinct().single()
-
-                val input = Codec[CodecId(codec)]
+        val subtitlePipelines = subtitles.associate { track ->
+            track.index to localDb {
+                val input = Codec[CodecId(track.codec)]
                 val output = Codec[requirements.subtitle]
 
-                val forceSoftwareDecode = codec in requirements.forceSoftwareDecode
+                val forceSoftwareDecode = track.codec in requirements.forceSoftwareDecode
 
                 val decodeDevices = Capabilities.getDevicesForDecoding(input)
                 val encodeDevices = Capabilities.getDevicesForEncoding(output)
@@ -625,8 +609,8 @@ class TranscodingManager(
             requirements.enable,
             requirements.device,
             videoPipeline,
-            audioPipeline,
-            subtitlePipeline,
+            audioPipelines,
+            subtitlePipelines,
             { reserve(media, estimatedSize) },
             { success -> free(media, path, success) },
         )

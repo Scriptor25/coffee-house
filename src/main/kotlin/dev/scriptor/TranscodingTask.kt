@@ -65,8 +65,8 @@ data class NewTranscodingTask(
     val enable: Boolean,
     val device: String?,
     val videoPipeline: VideoPipeline,
-    val audioPipeline: AudioPipeline,
-    val subtitlePipeline: SubtitlePipeline,
+    val audioPipelines: Map<Int, AudioPipeline>,
+    val subtitlePipelines: Map<Int, SubtitlePipeline>,
     val reserve: () -> Boolean,
     val free: (Boolean) -> Unit,
 ) : TranscodingTask {
@@ -261,8 +261,8 @@ data class NewTranscodingTask(
                 path,
                 outputs,
                 videoPipeline,
-                audioPipeline,
-                subtitlePipeline,
+                audioPipelines,
+                subtitlePipelines,
             ).build()
         }
 
