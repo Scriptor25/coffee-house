@@ -34,12 +34,12 @@ sealed interface NvidiaVideoEncoder : VideoEncoder {
             profile: Profile,
             bitrate: Long
         ): List<String> = listOf(
-            "-preset:v:$index", preset(profile),
-            "-rc:v:$index", "vbr",
-            "-cq:v:$index", cq(profile).toString(),
-            "-b:v:$index", bitrate.toString(),
-            "-maxrate:v:$index", bitrate.toString(),
-            "-bufsize:v:$index", (bitrate * 2).toString(),
+            "-preset:$index", preset(profile),
+            "-rc:$index", "vbr",
+            "-cq:$index", cq(profile).toString(),
+            "-b:$index", bitrate.toString(),
+            "-maxrate:$index", bitrate.toString(),
+            "-bufsize:$index", (bitrate * 2).toString(),
         )
 
         private fun cq(profile: Profile): Int = when (profile) {
@@ -61,12 +61,12 @@ sealed interface NvidiaVideoEncoder : VideoEncoder {
             profile: Profile,
             bitrate: Long
         ): List<String> = listOf(
-            "-preset:v:$index", preset(profile),
-            "-rc:v:$index", "vbr",
-            "-cq:v:$index", cq(profile).toString(),
-            "-b:v:$index", bitrate.toString(),
-            "-maxrate:v:$index", bitrate.toString(),
-            "-bufsize:v:$index", (bitrate * 2).toString(),
+            "-preset:$index", preset(profile),
+            "-rc:$index", "vbr",
+            "-cq:$index", cq(profile).toString(),
+            "-b:$index", bitrate.toString(),
+            "-maxrate:$index", bitrate.toString(),
+            "-bufsize:$index", (bitrate * 2).toString(),
         )
 
         private fun cq(profile: Profile): Int = when (profile) {
@@ -88,12 +88,12 @@ sealed interface NvidiaVideoEncoder : VideoEncoder {
             profile: Profile,
             bitrate: Long
         ): List<String> = listOf(
-            "-preset:v:$index", preset(profile),
-            "-rc:v:$index", "vbr",
-            "-cq:v:$index", cq(profile).toString(),
-            "-b:v:$index", bitrate.toString(),
-            "-maxrate:v:$index", bitrate.toString(),
-            "-bufsize:v:$index", (bitrate * 2).toString(),
+            "-preset:$index", preset(profile),
+            "-rc:$index", "vbr",
+            "-cq:$index", cq(profile).toString(),
+            "-b:$index", bitrate.toString(),
+            "-maxrate:$index", bitrate.toString(),
+            "-bufsize:$index", (bitrate * 2).toString(),
         )
 
         private fun cq(profile: Profile): Int = when (profile) {

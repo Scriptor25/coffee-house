@@ -51,8 +51,8 @@ sealed interface VideoEncoder : Encoder {
             profile: Profile,
             bitrate: Long,
         ): List<String> = listOf(
-            "-maxrate:v:$index", bitrate.toString(),
-            "-bufsize:v:$index", (bitrate * 2).toString(),
+            "-maxrate:$index", bitrate.toString(),
+            "-bufsize:$index", (bitrate * 2).toString(),
         )
     }
 
@@ -66,10 +66,10 @@ sealed interface VideoEncoder : Encoder {
             profile: Profile,
             bitrate: Long,
         ): List<String> = listOf(
-            "-preset:v:$index", preset(profile).toString(),
-            "-crf:v:$index", crf(profile).toString(),
-            "-maxrate:v:$index", bitrate.toString(),
-            "-bufsize:v:$index", (bitrate * 2).toString(),
+            "-preset:$index", preset(profile).toString(),
+            "-crf:$index", crf(profile).toString(),
+            "-maxrate:$index", bitrate.toString(),
+            "-bufsize:$index", (bitrate * 2).toString(),
         )
 
         private fun preset(profile: Profile): Int = when (profile) {
@@ -99,11 +99,11 @@ sealed interface VideoEncoder : Encoder {
             profile: Profile,
             bitrate: Long,
         ): List<String> = listOf(
-            "-cpu-used:v:$index", cpuUsed(profile).toString(),
-            "-crf:v:$index", crf(profile).toString(),
-            "-b:v:$index", bitrate.toString(),
-            "-maxrate:v:$index", bitrate.toString(),
-            "-bufsize:v:$index", (bitrate * 2).toString(),
+            "-cpu-used:$index", cpuUsed(profile).toString(),
+            "-crf:$index", crf(profile).toString(),
+            "-b:$index", bitrate.toString(),
+            "-maxrate:$index", bitrate.toString(),
+            "-bufsize:$index", (bitrate * 2).toString(),
         )
 
         private fun cpuUsed(profile: Profile): Int = when (profile) {
@@ -133,11 +133,11 @@ sealed interface VideoEncoder : Encoder {
             profile: Profile,
             bitrate: Long,
         ): List<String> = listOf(
-            "-cpu-used:v:$index", cpuUsed(profile).toString(),
-            "-crf:v:$index", crf(profile).toString(),
-            "-b:v:$index", bitrate.toString(),
-            "-maxrate:v:$index", bitrate.toString(),
-            "-bufsize:v:$index", (bitrate * 2).toString(),
+            "-cpu-used:$index", cpuUsed(profile).toString(),
+            "-crf:$index", crf(profile).toString(),
+            "-b:$index", bitrate.toString(),
+            "-maxrate:$index", bitrate.toString(),
+            "-bufsize:$index", (bitrate * 2).toString(),
         )
 
         private fun cpuUsed(profile: Profile): Int = when (profile) {
@@ -167,11 +167,11 @@ sealed interface VideoEncoder : Encoder {
             profile: Profile,
             bitrate: Long,
         ): List<String> = listOf(
-            "-preset:v:$index", preset(profile),
-            "-crf:v:$index", crf(profile).toString(),
-            "-b:v:$index", bitrate.toString(),
-            "-maxrate:v:$index", bitrate.toString(),
-            "-bufsize:v:$index", (bitrate * 2).toString(),
+            "-preset:$index", preset(profile),
+            "-crf:$index", crf(profile).toString(),
+            "-b:$index", bitrate.toString(),
+            "-maxrate:$index", bitrate.toString(),
+            "-bufsize:$index", (bitrate * 2).toString(),
         )
 
         private fun preset(profile: Profile): String = when (profile) {
@@ -201,11 +201,11 @@ sealed interface VideoEncoder : Encoder {
             profile: Profile,
             bitrate: Long,
         ): List<String> = listOf(
-            "-preset:v:$index", preset(profile),
-            "-crf:v:$index", crf(profile).toString(),
-            "-b:v:$index", bitrate.toString(),
-            "-maxrate:v:$index", bitrate.toString(),
-            "-bufsize:v:$index", (bitrate * 2).toString(),
+            "-preset:$index", preset(profile),
+            "-crf:$index", crf(profile).toString(),
+            "-b:$index", bitrate.toString(),
+            "-maxrate:$index", bitrate.toString(),
+            "-bufsize:$index", (bitrate * 2).toString(),
         )
 
         private fun preset(profile: Profile): String = when (profile) {

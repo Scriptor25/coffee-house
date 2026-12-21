@@ -28,10 +28,10 @@ sealed interface VaapiVideoEncoder : VideoEncoder {
             profile: Profile,
             bitrate: Long,
         ): List<String> = listOf(
-            "-qp:v:$index", quality(profile).toString(),
-            "-b:v:$index", bitrate.toString(),
-            "-maxrate:v:$index", bitrate.toString(),
-            "-bufsize:v:$index", (bitrate * 2).toString(),
+            "-qp:$index", quality(profile).toString(),
+            "-b:$index", bitrate.toString(),
+            "-maxrate:$index", bitrate.toString(),
+            "-bufsize:$index", (bitrate * 2).toString(),
         )
 
         private fun quality(profile: Profile): Int = when (profile) {
@@ -53,10 +53,10 @@ sealed interface VaapiVideoEncoder : VideoEncoder {
             profile: Profile,
             bitrate: Long,
         ): List<String> = listOf(
-            "-global_quality:v:$index", quality(profile).toString(),
-            "-b:v:$index", bitrate.toString(),
-            "-maxrate:v:$index", bitrate.toString(),
-            "-bufsize:v:$index", (bitrate * 2).toString(),
+            "-global_quality:$index", quality(profile).toString(),
+            "-b:$index", bitrate.toString(),
+            "-maxrate:$index", bitrate.toString(),
+            "-bufsize:$index", (bitrate * 2).toString(),
         )
 
         private fun quality(profile: Profile): Int = when (profile) {
@@ -78,10 +78,10 @@ sealed interface VaapiVideoEncoder : VideoEncoder {
             profile: Profile,
             bitrate: Long,
         ): List<String> = listOf(
-            "-global_quality:v:$index", quality(profile).toString(),
-            "-b:v:$index", bitrate.toString(),
-            "-maxrate:v:$index", bitrate.toString(),
-            "-bufsize:v:$index", (bitrate * 2).toString(),
+            "-global_quality:$index", quality(profile).toString(),
+            "-b:$index", bitrate.toString(),
+            "-maxrate:$index", bitrate.toString(),
+            "-bufsize:$index", (bitrate * 2).toString(),
         )
 
         private fun quality(profile: Profile): Int = when (profile) {
@@ -103,10 +103,10 @@ sealed interface VaapiVideoEncoder : VideoEncoder {
             profile: Profile,
             bitrate: Long,
         ): List<String> = listOf(
-            "-qp:v:$index", quality(profile).toString(),
-            "-b:v:$index", bitrate.toString(),
-            "-maxrate:v:$index", bitrate.toString(),
-            "-bufsize:v:$index", (bitrate * 2).toString(),
+            "-qp:$index", quality(profile).toString(),
+            "-b:$index", bitrate.toString(),
+            "-maxrate:$index", bitrate.toString(),
+            "-bufsize:$index", (bitrate * 2).toString(),
         )
 
         private fun quality(profile: Profile): Int = when (profile) {
@@ -128,10 +128,10 @@ sealed interface VaapiVideoEncoder : VideoEncoder {
             profile: Profile,
             bitrate: Long,
         ): List<String> = listOf(
-            "-qp:v:$index", quality(profile).toString(),
-            "-b:v:$index", bitrate.toString(),
-            "-maxrate:v:$index", bitrate.toString(),
-            "-bufsize:v:$index", (bitrate * 2).toString(),
+            "-qp:$index", quality(profile).toString(),
+            "-b:$index", bitrate.toString(),
+            "-maxrate:$index", bitrate.toString(),
+            "-bufsize:$index", (bitrate * 2).toString(),
         )
 
         private fun quality(profile: Profile): Int = when (profile) {

@@ -67,7 +67,7 @@ sealed interface AudioEncoder : Encoder {
                 else -> 640
             }
 
-            return listOf("-b:a:$index", "${bitrate}k")
+            return listOf("-b:$index", "${bitrate}k")
         }
     }
 

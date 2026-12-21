@@ -26,10 +26,10 @@ sealed interface VulkanVideoEncoder : VideoEncoder {
             profile: Profile,
             bitrate: Long,
         ): List<String> = listOf(
-            "-qp:v:$index", qp(profile).toString(),
-            "-b:v:$index", bitrate.toString(),
-            "-maxrate:v:$index", bitrate.toString(),
-            "-bufsize:v:$index", (bitrate * 2).toString(),
+            "-qp:$index", qp(profile).toString(),
+            "-b:$index", bitrate.toString(),
+            "-maxrate:$index", bitrate.toString(),
+            "-bufsize:$index", (bitrate * 2).toString(),
         )
 
         private fun qp(profile: Profile): Int = when (profile) {
@@ -51,10 +51,10 @@ sealed interface VulkanVideoEncoder : VideoEncoder {
             profile: Profile,
             bitrate: Long,
         ): List<String> = listOf(
-            "-qp:v:$index", qp(profile).toString(),
-            "-b:v:$index", bitrate.toString(),
-            "-maxrate:v:$index", bitrate.toString(),
-            "-bufsize:v:$index", (bitrate * 2).toString(),
+            "-qp:$index", qp(profile).toString(),
+            "-b:$index", bitrate.toString(),
+            "-maxrate:$index", bitrate.toString(),
+            "-bufsize:$index", (bitrate * 2).toString(),
         )
 
         private fun qp(profile: Profile): Int = when (profile) {
@@ -76,10 +76,10 @@ sealed interface VulkanVideoEncoder : VideoEncoder {
             profile: Profile,
             bitrate: Long,
         ): List<String> = listOf(
-            "-qp:v:$index", qp(profile).toString(),
-            "-b:v:$index", bitrate.toString(),
-            "-maxrate:v:$index", bitrate.toString(),
-            "-bufsize:v:$index", (bitrate * 2).toString(),
+            "-qp:$index", qp(profile).toString(),
+            "-b:$index", bitrate.toString(),
+            "-maxrate:$index", bitrate.toString(),
+            "-bufsize:$index", (bitrate * 2).toString(),
         )
 
         private fun qp(profile: Profile): Int = when (profile) {

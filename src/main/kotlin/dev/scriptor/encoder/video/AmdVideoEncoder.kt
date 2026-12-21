@@ -21,11 +21,11 @@ sealed interface AmdVideoEncoder : VideoEncoder {
         profile: Profile,
         bitrate: Long,
     ): List<String> = listOf(
-        "-quality:v:$index", quality(profile),
-        "-rc:v:$index", "vbr_peak",
-        "-b:v:$index", bitrate.toString(),
-        "-maxrate:v:$index", bitrate.toString(),
-        "-bufsize:v:$index", (bitrate * 2).toString(),
+        "-quality:$index", quality(profile),
+        "-rc:$index", "vbr_peak",
+        "-b:$index", bitrate.toString(),
+        "-maxrate:$index", bitrate.toString(),
+        "-bufsize:$index", (bitrate * 2).toString(),
     )
 
     fun quality(profile: Profile): String
