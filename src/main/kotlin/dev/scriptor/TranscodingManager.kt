@@ -194,8 +194,8 @@ class TranscodingManager(
     }
 
     private fun variants(item: VideoTrack): List<Variant> {
-        val sourceWidth = item.width - (item.width % 2)
-        val sourceHeight = item.height - (item.height % 2)
+        val sourceWidth = (item.width ushr 1) shl 1
+        val sourceHeight = (item.height ushr 1) shl 1
 
         val result = mutableListOf(
             if (requirements.enable && (sourceWidth != item.width || sourceHeight != item.height))
@@ -225,8 +225,8 @@ class TranscodingManager(
 
                 result += ScaleVariant(
                     variant.name,
-                    width - (width % 2),
-                    height - (height % 2),
+                    (width ushr 1) shl 1,
+                    (height ushr 1) shl 1,
                     variant.bitrate,
                     variant.profile,
                 )
