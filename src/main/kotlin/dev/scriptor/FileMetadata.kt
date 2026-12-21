@@ -71,10 +71,14 @@ data class StreamNode(
     val profile: String? = null,
     @all:JsonProperty
     val level: Number? = null,
+    @all:JsonProperty("sample_fmt")
+    val sampleFmt: String? = null,
     @all:JsonProperty("sample_rate")
     val sampleRate: String? = null,
     @all:JsonProperty
     val channels: Number? = null,
+    @all:JsonProperty("channel_layout")
+    val channelLayout: String? = null,
     @all:JsonProperty
     val tags: StreamTagsNode = StreamTagsNode(),
     @all:JsonProperty
@@ -237,14 +241,19 @@ fun getFileMetadata(path: Path) {
                 requireNotNull(codec)
 
                 val bitRate = stream.bitRate?.toLongOrNull()
+                val sampleFormat = stream.sampleFmt
                 val sampleRate = stream.sampleRate?.toLong()
                 val channels = stream.channels?.toInt()
+                val channelLayout = stream.channelLayout
 
                 val language = stream.tags.language
                 val title = stream.tags.title
 
                 val default = stream.disposition.default?.toInt() == 1
                 val forced = stream.disposition.forced?.toInt() == 1
+
+                requireNotNull(sampleRate)
+                requireNotNull(channels)
 
                 sharedDb {
                     AudioTrack.new {
@@ -255,8 +264,10 @@ fun getFileMetadata(path: Path) {
                             null -> ((size * 8L).toDouble() / duration).toLong()
                             else -> bitRate
                         }
-                        this.sampleRate = sampleRate!!
-                        this.channels = channels!!
+                        this.sampleFormat = sampleFormat
+                        this.sampleRate = sampleRate
+                        this.channels = channels
+                        this.channelLayout = channelLayout
                         this.language = language
                         this.title = title
                         this.default = default

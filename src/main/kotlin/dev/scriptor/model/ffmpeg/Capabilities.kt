@@ -1,5 +1,8 @@
 package dev.scriptor.model.ffmpeg
 
+import dev.scriptor.model.media.AudioTrack
+import dev.scriptor.model.media.SubtitleTrack
+import dev.scriptor.model.media.VideoTrack
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
 
@@ -130,24 +133,93 @@ data object Capabilities {
         return a.priority - b.priority
     }
 
-    fun compare(a: Implementation, b: Implementation): Int {
-        var errorA = 0
-        var errorB = 0
+    private fun sampleRatePenalty(
+        source: Long,
+        supported: Set<Long>,
+    ): Int = when {
+        source in supported -> 0
+        supported.isEmpty() -> 1
+        else -> 2
+    }
 
-        if (a.experimental) {
-            errorA += 1
-        }
-        if (b.experimental) {
-            errorB += 1
-        }
+    private fun sampleFormatPenalty(
+        source: String?,
+        supported: Set<String>,
+    ): Int = when {
+        source == null || source in supported -> 0
+        supported.isEmpty() -> 1
+        else -> 2
+    }
 
-        if (a.kind == ImplementationKind.HYBRID) {
-            errorA += 1
-        }
-        if (b.kind == ImplementationKind.HYBRID) {
-            errorB += 1
-        }
+    private fun channelLayoutPenalty(
+        source: String?,
+        supported: Set<String>,
+    ): Int = when {
+        source == null || source in supported -> 0
+        supported.isEmpty() -> 1
+        else -> 2
+    }
 
-        return errorA - errorB
+    private fun requirementPenalty(
+        track: AudioTrack,
+        implementation: Implementation,
+    ): Int {
+        return sampleRatePenalty(track.sampleRate, implementation.supportedSampleRates) +
+                sampleFormatPenalty(track.sampleFormat, implementation.supportedSampleFormats) +
+                channelLayoutPenalty(track.channelLayout, implementation.supportedChannelLayouts)
+    }
+
+    private fun implementationPenalty(implementation: Implementation): Int {
+        var penalty = 0
+
+        if (implementation.experimental)
+            penalty += 100
+
+        if (implementation.kind == ImplementationKind.HYBRID)
+            penalty += 10
+
+        return penalty
+    }
+
+    fun selectDecoder(track: VideoTrack, codec: Codec, device: Device?): Implementation? {
+        val decoders = getDecoders(codec, device)
+
+        return decoders.minWithOrNull(compareBy(::implementationPenalty))
+    }
+
+    fun selectEncoder(track: VideoTrack, codec: Codec, device: Device?): Implementation? {
+        val encoders = getEncoders(codec, device)
+
+        return encoders.minWithOrNull(compareBy(::implementationPenalty))
+    }
+
+    fun selectDecoder(track: AudioTrack, codec: Codec, device: Device?): Implementation? {
+        val decoders = getDecoders(codec, device)
+
+        return decoders.minWithOrNull(
+            compareBy<Implementation> { requirementPenalty(track, it) }
+                .thenBy(::implementationPenalty)
+        )
+    }
+
+    fun selectEncoder(track: AudioTrack, codec: Codec, device: Device?): Implementation? {
+        val encoders = getEncoders(codec, device)
+
+        return encoders.minWithOrNull(
+            compareBy<Implementation> { requirementPenalty(track, it) }
+                .thenBy(::implementationPenalty)
+        )
+    }
+
+    fun selectDecoder(track: SubtitleTrack, codec: Codec, device: Device?): Implementation? {
+        val decoders = getDecoders(codec, device)
+
+        return decoders.minWithOrNull(compareBy(::implementationPenalty))
+    }
+
+    fun selectEncoder(track: SubtitleTrack, codec: Codec, device: Device?): Implementation? {
+        val encoders = getEncoders(codec, device)
+
+        return encoders.minWithOrNull(compareBy(::implementationPenalty))
     }
 }

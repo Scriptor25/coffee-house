@@ -14,8 +14,10 @@ object AudioTrackTable : UuidTable("audio_track") {
     val index = integer("index")
     val codec = text("codec_id")
     val bitRate = long("bit_rate")
+    val sampleFormat = text("sample_format").nullable()
     val sampleRate = long("sample_rate")
     val channels = integer("channels")
+    val channelLayout = text("channel_layout").nullable()
     val language = text("language").nullable()
     val title = text("title").nullable()
     val default = bool("default")
@@ -46,10 +48,16 @@ class AudioTrack(id: EntityID<Uuid>) : UuidEntity(id) {
     var bitRate by AudioTrackTable.bitRate
 
     @JsonProperty
+    var sampleFormat by AudioTrackTable.sampleFormat
+
+    @JsonProperty
     var sampleRate by AudioTrackTable.sampleRate
 
     @JsonProperty
     var channels by AudioTrackTable.channels
+
+    @JsonProperty
+    var channelLayout by AudioTrackTable.channelLayout
 
     @JsonProperty
     var language by AudioTrackTable.language
