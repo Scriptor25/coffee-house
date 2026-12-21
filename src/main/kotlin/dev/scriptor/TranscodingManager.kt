@@ -1,15 +1,22 @@
 package dev.scriptor
 
+import dev.scriptor.backend.AudioBackend
+import dev.scriptor.backend.SubtitleBackend
 import dev.scriptor.backend.VideoBackend
+import dev.scriptor.decoder.audio.AudioDecoder
+import dev.scriptor.decoder.subtitle.SubtitleDecoder
 import dev.scriptor.decoder.video.VideoDecoder
+import dev.scriptor.encoder.audio.AudioEncoder
+import dev.scriptor.encoder.subtitle.SubtitleEncoder
 import dev.scriptor.encoder.video.VideoEncoder
 import dev.scriptor.model.Transcoding
 import dev.scriptor.model.TranscodingState
 import dev.scriptor.model.TranscodingTable
 import dev.scriptor.model.ffmpeg.*
-import dev.scriptor.model.media.Media
-import dev.scriptor.model.media.MediaTable
-import dev.scriptor.model.media.VideoTrack
+import dev.scriptor.model.media.*
+import dev.scriptor.pipeline.AudioPipeline
+import dev.scriptor.pipeline.SubtitlePipeline
+import dev.scriptor.pipeline.VideoPipeline
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.select
 import java.nio.file.Files
@@ -236,36 +243,36 @@ class TranscodingManager(
         return result
     }
 
-    private fun createBackend(device: Device?, input: Codec, output: Codec): VideoBackend {
+    private fun createVideoBackend(device: Device?, input: Codec, output: Codec): VideoBackend {
         val decoders = Capabilities.getDecoders(input, device)
         val encoders = Capabilities.getEncoders(output, device)
 
-        val decoder = decoders
+        val decoderId = decoders
             .toSortedSet(Capabilities::compare)
             .firstOrNull()
             ?.id?.value
-        val encoder = encoders
+        val encoderId = encoders
             .toSortedSet(Capabilities::compare)
             .firstOrNull()
             ?.id?.value
 
-        val videoDecoder = when (decoder) {
+        val videoDecoder = when (decoderId) {
             null -> VideoDecoder.Null
-            else -> when (val x = VideoDecoder.find(decoder)) {
+            else -> when (val x = VideoDecoder.find(decoderId)) {
                 null -> {
-                    log.warning("decoder '$decoder' not implemented")
-                    VideoDecoder.Generic(decoder, input.id.value, device?.id?.value)
+                    log.warning("decoder '$decoderId' not implemented")
+                    VideoDecoder.Generic(decoderId, input.id.value, device?.id?.value)
                 }
 
                 else -> x
             }
         }
-        val videoEncoder = when (encoder) {
+        val videoEncoder = when (encoderId) {
             null -> VideoEncoder.Null
-            else -> when (val x = VideoEncoder.find(encoder)) {
+            else -> when (val x = VideoEncoder.find(encoderId)) {
                 null -> {
-                    log.warning("encoder '$encoder' not implemented")
-                    VideoEncoder.Generic(encoder, output.id.value)
+                    log.warning("encoder '$encoderId' not implemented")
+                    VideoEncoder.Generic(encoderId, output.id.value)
                 }
 
                 else -> x
@@ -308,16 +315,110 @@ class TranscodingManager(
         }
     }
 
+    private fun createAudioBackend(device: Device?, input: Codec, output: Codec): AudioBackend {
+        val decoders = Capabilities.getDecoders(input, device)
+        val encoders = Capabilities.getEncoders(output, device)
+
+        val decoderId = decoders
+            .toSortedSet(Capabilities::compare)
+            .firstOrNull()
+            ?.id?.value
+        val encoderId = encoders
+            .toSortedSet(Capabilities::compare)
+            .firstOrNull()
+            ?.id?.value
+
+        val audioDecoder = when (decoderId) {
+            null -> AudioDecoder.Null
+            else -> when (val x = AudioDecoder.find(decoderId)) {
+                null -> {
+                    log.warning("decoder '$decoderId' not implemented")
+                    AudioDecoder.Generic(decoderId, input.id.value)
+                }
+
+                else -> x
+            }
+        }
+        val audioEncoder = when (encoderId) {
+            null -> AudioEncoder.Null
+            else -> when (val x = AudioEncoder.find(encoderId)) {
+                null -> {
+                    log.warning("encoder '$encoderId' not implemented")
+                    AudioEncoder.Generic(encoderId, output.id.value)
+                }
+
+                else -> x
+            }
+        }
+
+        return object : AudioBackend {
+            override val device = device
+
+            override val decoder = audioDecoder
+            override val encoder = audioEncoder
+        }
+    }
+
+    private fun createSubtitleBackend(device: Device?, input: Codec, output: Codec): SubtitleBackend {
+        val decoders = Capabilities.getDecoders(input, device)
+        val encoders = Capabilities.getEncoders(output, device)
+
+        val decoderId = decoders
+            .toSortedSet(Capabilities::compare)
+            .firstOrNull()
+            ?.id?.value
+        val encoderId = encoders
+            .toSortedSet(Capabilities::compare)
+            .firstOrNull()
+            ?.id?.value
+
+        val subtitleDecoder = when (decoderId) {
+            null -> SubtitleDecoder.Null
+            else -> when (val x = SubtitleDecoder.find(decoderId)) {
+                null -> {
+                    log.warning("decoder '$decoderId' not implemented")
+                    SubtitleDecoder.Generic(decoderId, input.id.value)
+                }
+
+                else -> x
+            }
+        }
+        val subtitleEncoder = when (encoderId) {
+            null -> SubtitleEncoder.Null
+            else -> when (val x = SubtitleEncoder.find(encoderId)) {
+                null -> {
+                    log.warning("encoder '$encoderId' not implemented")
+                    SubtitleEncoder.Generic(encoderId, output.id.value)
+                }
+
+                else -> x
+            }
+        }
+
+        return object : SubtitleBackend {
+            override val device = device
+
+            override val decoder = subtitleDecoder
+            override val encoder = subtitleEncoder
+        }
+    }
+
     private fun createNewTranscodingTask(media: Media, path: Path): NewTranscodingTask {
         lateinit var variants: List<Variant>
-        lateinit var pipeline: Pipeline
+        lateinit var videoPipeline: VideoPipeline
 
-        val video = sharedDb { media.video.firstOrNull { it.index == 0 } }
+        val video = sharedDb { media.video.toList() }
+        val audio = sharedDb { media.audio.toList() }
+        val subtitles = sharedDb { media.subtitles.toList() }
 
-        when (video) {
+        require(video.size in 0..1) { "too many video tracks" }
+
+        val singleVideo = video.singleOrNull()
+
+        when (singleVideo) {
             null -> {
                 variants = emptyList()
-                pipeline = Pipeline(object : VideoBackend {
+                videoPipeline = VideoPipeline(object : VideoBackend {
                     override val device = null
                     override val decoder = VideoDecoder.Null
                     override val encoder = VideoEncoder.Null
@@ -330,12 +431,12 @@ class TranscodingManager(
             }
 
             else -> localDb {
-                variants = variants(video)
+                variants = variants(singleVideo)
 
-                val input = Codec[CodecId(video.codec)]
+                val input = Codec[CodecId(singleVideo.codec)]
                 val output = Codec[requirements.video]
 
-                val forceSoftwareDecode = video.codec in requirements.forceSoftwareDecode
+                val forceSoftwareDecode = singleVideo.codec in requirements.forceSoftwareDecode
 
                 val decodeDevices = Capabilities.getDevicesForDecoding(input)
                 val encodeDevices = Capabilities.getDevicesForEncoding(output)
@@ -348,8 +449,8 @@ class TranscodingManager(
                         .firstOrNull()
                 }
 
-                pipeline =
-                    if (transcodeDevice == null) {
+                videoPipeline = when (transcodeDevice) {
+                    null -> {
                         val decodeDevice = when {
                             forceSoftwareDecode -> null
                             else -> decodeDevices
@@ -360,37 +461,172 @@ class TranscodingManager(
                             .toSortedSet(Capabilities::compare)
                             .firstOrNull()
 
-                        val decodeBackend = createBackend(decodeDevice, input, output)
-                        val encodeBackend =
-                            if (decodeDevice == encodeDevice) decodeBackend
-                            else createBackend(encodeDevice, input, output)
+                        val decodeBackend = createVideoBackend(decodeDevice, input, output)
+                        val encodeBackend = when {
+                            decodeDevice == encodeDevice -> decodeBackend
+                            else -> createVideoBackend(encodeDevice, input, output)
+                        }
 
-                        Pipeline(
+                        val splitScaleBackend = when {
+                            encodeDevice == null -> decodeBackend
+                            else -> encodeBackend
+                        }
+
+                        VideoPipeline(
                             decodeBackend,
-                            encodeBackend,
-                            encodeBackend,
+                            splitScaleBackend,
+                            splitScaleBackend,
                             encodeBackend,
                         )
-                    } else {
-                        val backend = createBackend(transcodeDevice, input, output)
-
-                        Pipeline(backend)
                     }
+
+                    else -> {
+                        val backend = createVideoBackend(transcodeDevice, input, output)
+
+                        VideoPipeline(backend)
+                    }
+                }
             }
         }
 
-        val estimatedSize = estimateSize(media, video, variants)
+        val audioPipeline = when {
+            audio.isEmpty() ->
+                AudioPipeline(object : AudioBackend {
+                    override val device = null
+                    override val decoder = AudioDecoder.Null
+                    override val encoder = AudioEncoder.Null
+                })
+
+            else -> localDb {
+                val codec = audio.map(AudioTrack::codec).distinct().single()
+
+                val input = Codec[CodecId(codec)]
+                val output = Codec[requirements.audio]
+
+                val forceSoftwareDecode = codec in requirements.forceSoftwareDecode
+
+                val decodeDevices = Capabilities.getDevicesForDecoding(input)
+                val encodeDevices = Capabilities.getDevicesForEncoding(output)
+
+                val transcodeDevice = when {
+                    forceSoftwareDecode -> null
+                    else -> decodeDevices
+                        .filter(encodeDevices::contains)
+                        .toSortedSet(Capabilities::compare)
+                        .firstOrNull()
+                }
+
+                when (transcodeDevice) {
+                    null -> {
+                        val decodeDevice = when {
+                            forceSoftwareDecode -> null
+                            else -> decodeDevices
+                                .toSortedSet(Capabilities::compare)
+                                .firstOrNull()
+                        }
+                        val encodeDevice = encodeDevices
+                            .toSortedSet(Capabilities::compare)
+                            .firstOrNull()
+
+                        val decodeBackend = createAudioBackend(decodeDevice, input, output)
+                        val encodeBackend = when {
+                            decodeDevice == encodeDevice -> decodeBackend
+                            else -> createAudioBackend(encodeDevice, input, output)
+                        }
+
+                        AudioPipeline(
+                            decodeBackend,
+                            encodeBackend,
+                        )
+                    }
+
+                    else -> {
+                        val backend = createAudioBackend(transcodeDevice, input, output)
+
+                        AudioPipeline(backend)
+                    }
+                }
+            }
+        }
+
+        val subtitlePipeline = when {
+            subtitles.isEmpty() ->
+                SubtitlePipeline(object : SubtitleBackend {
+                    override val device = null
+                    override val decoder = SubtitleDecoder.Null
+                    override val encoder = SubtitleEncoder.Null
+                })
+
+            else -> localDb {
+                val codec = subtitles.map(SubtitleTrack::codec).distinct().single()
+
+                val input = Codec[CodecId(codec)]
+                val output = Codec[requirements.subtitle]
+
+                val forceSoftwareDecode = codec in requirements.forceSoftwareDecode
+
+                val decodeDevices = Capabilities.getDevicesForDecoding(input)
+                val encodeDevices = Capabilities.getDevicesForEncoding(output)
+
+                val transcodeDevice = when {
+                    forceSoftwareDecode -> null
+                    else -> decodeDevices
+                        .filter(encodeDevices::contains)
+                        .toSortedSet(Capabilities::compare)
+                        .firstOrNull()
+                }
+
+                when (transcodeDevice) {
+                    null -> {
+                        val decodeDevice = when {
+                            forceSoftwareDecode -> null
+                            else -> decodeDevices
+                                .toSortedSet(Capabilities::compare)
+                                .firstOrNull()
+                        }
+                        val encodeDevice = encodeDevices
+                            .toSortedSet(Capabilities::compare)
+                            .firstOrNull()
+
+                        val decodeBackend = createSubtitleBackend(decodeDevice, input, output)
+                        val encodeBackend = when {
+                            decodeDevice == encodeDevice -> decodeBackend
+                            else -> createSubtitleBackend(encodeDevice, input, output)
+                        }
+
+                        SubtitlePipeline(
+                            decodeBackend,
+                            encodeBackend,
+                        )
+                    }
+
+                    else -> {
+                        val backend = createSubtitleBackend(transcodeDevice, input, output)
+
+                        SubtitlePipeline(backend)
+                    }
+                }
+            }
+        }
+
+        val estimatedSize = estimateSize(
+            media,
+            singleVideo,
+            variants,
+        )
 
         return NewTranscodingTask(
             media,
             path,
             group,
-            video,
+            singleVideo,
             variants,
             ffmpeg,
             requirements.enable,
             requirements.device,
-            pipeline,
+            videoPipeline,
+            audioPipeline,
+            subtitlePipeline,
             { reserve(media, estimatedSize) },
             { success -> free(media, path, success) },
         )

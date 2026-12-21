@@ -6,6 +6,9 @@ import dev.scriptor.model.TranscodingTable
 import dev.scriptor.model.ffmpeg.CodecId
 import dev.scriptor.model.media.Media
 import dev.scriptor.model.media.VideoTrack
+import dev.scriptor.pipeline.AudioPipeline
+import dev.scriptor.pipeline.SubtitlePipeline
+import dev.scriptor.pipeline.VideoPipeline
 import org.jetbrains.exposed.v1.core.eq
 import java.nio.file.Path
 import java.util.logging.Logger
@@ -61,7 +64,9 @@ data class NewTranscodingTask(
     val ffmpeg: String,
     val enable: Boolean,
     val device: String?,
-    val pipeline: Pipeline,
+    val videoPipeline: VideoPipeline,
+    val audioPipeline: AudioPipeline,
+    val subtitlePipeline: SubtitlePipeline,
     val reserve: () -> Boolean,
     val free: (Boolean) -> Unit,
 ) : TranscodingTask {
@@ -168,56 +173,83 @@ data class NewTranscodingTask(
         val command = run {
             val outputs = sharedDb {
                 outputs(media) {
-                    if (video != null) {
-                        video(video) {
-                            variants.forEach {
-                                when (it) {
-                                    is OriginalVariant ->
-                                        if (enable)
-                                            transcode(it.name)
-                                        else
-                                            copy(it.name)
+                    when {
+                        enable -> {
+                            when (video) {
+                                null -> Unit
+                                else -> {
+                                    video(video) {
+                                        for (variant in variants) {
+                                            when (variant) {
+                                                is OriginalVariant -> transcode(
+                                                    variant.name,
+                                                )
 
-                                    is ScaleVariant ->
-                                        if (enable)
-                                            transcode(
-                                                it.name,
-                                                it.profile,
-                                                it.bitrate,
-                                                it.width,
-                                                it.height,
-                                            )
-                                        else
-                                            copy(
-                                                it.name,
-                                                it.width,
-                                                it.height,
-                                            )
+                                                is ScaleVariant -> transcode(
+                                                    variant.name,
+                                                    variant.profile,
+                                                    variant.bitrate,
+                                                    variant.width,
+                                                    variant.height,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            for (track in media.audio) {
+                                audio(track) {
+                                    transcode()
+                                }
+                            }
+
+                            for (track in media.subtitles) {
+                                if (CodecId(track.codec) !in text) continue
+
+                                subtitle(track) {
+                                    transcode()
+                                }
+                            }
+                        }
+
+                        else -> {
+                            when (video) {
+                                null -> Unit
+                                else -> {
+                                    video(video) {
+                                        for (variant in variants) {
+                                            when (variant) {
+                                                is OriginalVariant -> copy(
+                                                    variant.name,
+                                                )
+
+                                                is ScaleVariant -> copy(
+                                                    variant.name,
+                                                    variant.width,
+                                                    variant.height,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            for (track in media.audio) {
+                                audio(track) {
+                                    copy()
+                                }
+                            }
+
+                            for (track in media.subtitles) {
+                                if (CodecId(track.codec) !in text) continue
+
+                                subtitle(track) {
+                                    copy()
                                 }
                             }
                         }
                     }
-
-                    media.audio
-                        .forEach {
-                            audio(it) {
-                                if (enable)
-                                    transcode()
-                                else
-                                    copy()
-                            }
-                        }
-
-                    media.subtitles
-                        .filter { CodecId(it.codec) in text }
-                        .forEach {
-                            subtitle(it) {
-                                if (enable)
-                                    transcode()
-                                else
-                                    copy()
-                            }
-                        }
                 }
             }
 
@@ -228,7 +260,9 @@ data class NewTranscodingTask(
                 media.path,
                 path,
                 outputs,
-                pipeline,
+                videoPipeline,
+                audioPipeline,
+                subtitlePipeline,
             ).build()
         }
 

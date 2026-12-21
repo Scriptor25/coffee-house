@@ -1,5 +1,6 @@
 package dev.scriptor.encoder.audio
 
+import dev.scriptor.Profile
 import dev.scriptor.encoder.Encoder
 import dev.scriptor.model.ffmpeg.CodecId
 import dev.scriptor.model.ffmpeg.ImplementationId
@@ -18,14 +19,22 @@ sealed interface AudioEncoder : Encoder {
         }
     }
 
-    operator fun invoke(index: Int): List<String>
+    operator fun invoke(
+        index: Int,
+        profile: Profile,
+        channels: Int,
+    ): List<String>
 
     data object Null : AudioEncoder {
 
         override val id = ImplementationId("null")
         override val codec = CodecId("null")
 
-        override fun invoke(index: Int): List<String> = error("null")
+        override fun invoke(
+            index: Int,
+            profile: Profile,
+            channels: Int,
+        ): List<String> = error("null")
     }
 
     data class Generic(
@@ -33,7 +42,11 @@ sealed interface AudioEncoder : Encoder {
         override val codec: CodecId,
     ) : AudioEncoder {
 
-        override fun invoke(index: Int): List<String> = emptyList()
+        override fun invoke(
+            index: Int,
+            profile: Profile,
+            channels: Int,
+        ): List<String> = emptyList()
     }
 
     data object Aac : AudioEncoder {
@@ -41,7 +54,21 @@ sealed interface AudioEncoder : Encoder {
         override val id = ImplementationId("aac")
         override val codec = CodecId("aac")
 
-        override fun invoke(index: Int): List<String> = emptyList()
+        override fun invoke(
+            index: Int,
+            profile: Profile,
+            channels: Int,
+        ): List<String> {
+            val bitrate = when (channels) {
+                1 -> 128
+                2 -> 256
+                in 3..4 -> 384
+                in 5..6 -> 512
+                else -> 640
+            }
+
+            return listOf("-b:a:$index", "${bitrate}k")
+        }
     }
 
     data object Opus : AudioEncoder {
@@ -49,7 +76,11 @@ sealed interface AudioEncoder : Encoder {
         override val id = ImplementationId("libopus")
         override val codec = CodecId("opus")
 
-        override fun invoke(index: Int): List<String> = emptyList()
+        override fun invoke(
+            index: Int,
+            profile: Profile,
+            channels: Int,
+        ): List<String> = emptyList()
     }
 
     data object Mp3 : AudioEncoder {
@@ -57,7 +88,11 @@ sealed interface AudioEncoder : Encoder {
         override val id = ImplementationId("libmp3lame")
         override val codec = CodecId("mp3")
 
-        override fun invoke(index: Int): List<String> = emptyList()
+        override fun invoke(
+            index: Int,
+            profile: Profile,
+            channels: Int,
+        ): List<String> = emptyList()
     }
 
     data object Vorbis : AudioEncoder {
@@ -65,7 +100,11 @@ sealed interface AudioEncoder : Encoder {
         override val id = ImplementationId("libvorbis")
         override val codec = CodecId("vorbis")
 
-        override fun invoke(index: Int): List<String> = emptyList()
+        override fun invoke(
+            index: Int,
+            profile: Profile,
+            channels: Int,
+        ): List<String> = emptyList()
     }
 
     data object Flac : AudioEncoder {
@@ -73,6 +112,10 @@ sealed interface AudioEncoder : Encoder {
         override val id = ImplementationId("flac")
         override val codec = CodecId("flac")
 
-        override fun invoke(index: Int): List<String> = emptyList()
+        override fun invoke(
+            index: Int,
+            profile: Profile,
+            channels: Int,
+        ): List<String> = emptyList()
     }
 }

@@ -29,5 +29,4 @@ sealed interface AudioDecoder : Decoder {
 
         override fun invoke(index: Int): List<String> = emptyList()
     }
-
 }

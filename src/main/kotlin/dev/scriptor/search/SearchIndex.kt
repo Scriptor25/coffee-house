@@ -67,7 +67,7 @@ class SearchIndex(path: Path) : AutoCloseable {
     fun rebuild() {
         val entries = sharedDb {
             buildList {
-                Movie.all().forEach { movie ->
+                for (movie in Movie.all()) {
                     add(
                         SearchEntry(
                             id = movie.id.value,
@@ -80,7 +80,7 @@ class SearchIndex(path: Path) : AutoCloseable {
                     )
                 }
 
-                Show.all().forEach { show ->
+                for (show in Show.all()) {
                     add(
                         SearchEntry(
                             id = show.id.value,
@@ -93,7 +93,7 @@ class SearchIndex(path: Path) : AutoCloseable {
                     )
                 }
 
-                Season.all().forEach { season ->
+                for (season in Season.all()) {
                     add(
                         SearchEntry(
                             id = season.id.value,
@@ -106,7 +106,7 @@ class SearchIndex(path: Path) : AutoCloseable {
                     )
                 }
 
-                Episode.all().forEach { episode ->
+                for (episode in Episode.all()) {
                     add(
                         SearchEntry(
                             id = episode.id.value,
@@ -119,7 +119,7 @@ class SearchIndex(path: Path) : AutoCloseable {
                     )
                 }
 
-                Other.all().forEach { other ->
+                for (other in Other.all()) {
                     add(
                         SearchEntry(
                             id = other.id.value,
@@ -139,7 +139,7 @@ class SearchIndex(path: Path) : AutoCloseable {
         }
 
         IndexWriter(directory, config).use { writer ->
-            entries.forEach { entry ->
+            for (entry in entries) {
                 writer.addDocument(entry.toDocument())
             }
         }

@@ -35,7 +35,7 @@ object AsciiText {
         return buildList {
             add(border)
 
-            lines.forEach { line ->
+            for (line in lines) {
                 add(vertical + " ".repeat(padding) + line.padEnd(contentWidth) + " ".repeat(padding) + vertical)
             }
 

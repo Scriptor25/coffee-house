@@ -368,9 +368,11 @@ fun scanFilesystem(root: Path) {
     log.info("found ${paths.size} files (${nodes.movies.size} movies, ${nodes.shows.size} shows, ${nodes.others.size} others)")
 
     sharedDb {
-        Media
-            .find(MediaTable.path notInList paths)
-            .forEach { it.delete() }
+        val entries = Media.find(MediaTable.path notInList paths)
+
+        for (entry in entries) {
+            entry.delete()
+        }
     }
 
     context(provider) {

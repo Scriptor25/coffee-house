@@ -1,7 +1,8 @@
 package dev.scriptor
 
-import dev.scriptor.encoder.audio.AudioEncoder
-import dev.scriptor.encoder.subtitle.SubtitleEncoder
+import dev.scriptor.pipeline.AudioPipeline
+import dev.scriptor.pipeline.SubtitlePipeline
+import dev.scriptor.pipeline.VideoPipeline
 import java.nio.file.Path
 import kotlin.io.path.absolutePathString
 import kotlin.io.path.div
@@ -13,7 +14,9 @@ class CommandBuilder(
     val input: Path,
     val cache: Path,
     val outputs: List<Output>,
-    val pipeline: Pipeline,
+    val videoPipeline: VideoPipeline,
+    val audioPipeline: AudioPipeline,
+    val subtitlePipeline: SubtitlePipeline,
 ) {
     fun build(): List<String> = buildList {
         this += listOf(
@@ -34,18 +37,48 @@ class CommandBuilder(
 
     private fun buildDevices(): List<String> {
         return when {
-            !enable -> emptyList()
-            else -> when (device) {
-                null -> pipeline.devices.flatMap { listOf("-init_hw_device", "${it.id}") }
-                else -> pipeline.devices.flatMap { listOf("-init_hw_device", "${it.id}:$device") }
+            enable -> when (device) {
+                null -> buildList {
+                    this += videoPipeline.devices.flatMap { listOf("-init_hw_device", "${it.id}") }
+                    this += audioPipeline.devices.flatMap { listOf("-init_hw_device", "${it.id}") }
+                    this += subtitlePipeline.devices.flatMap { listOf("-init_hw_device", "${it.id}") }
+                }
+
+                else -> buildList {
+                    this += videoPipeline.devices.flatMap { listOf("-init_hw_device", "${it.id}:$device") }
+                    this += audioPipeline.devices.flatMap { listOf("-init_hw_device", "${it.id}:$device") }
+                    this += subtitlePipeline.devices.flatMap { listOf("-init_hw_device", "${it.id}:$device") }
+                }
             }
+
+            else -> emptyList()
         }
     }
 
     private fun buildDecode(): List<String> {
         return when {
-            !enable -> emptyList()
-            else -> VideoDecoding(0, pipeline.decode.decoder)
+            enable -> buildList {
+                val video = outputs.filterIsInstance<VideoOutput>()
+                val audio = outputs.filterIsInstance<AudioOutput>()
+                val subtitle = outputs.filterIsInstance<SubtitleOutput>()
+
+                val videoSources = video.map(VideoOutput::source).distinct()
+                for (source in videoSources) {
+                    this += VideoDecoding(source, videoPipeline.decode.decoder)
+                }
+
+                val audioSources = audio.map(AudioOutput::source).distinct()
+                for (source in audioSources) {
+                    this += AudioDecoding(source, audioPipeline.decode.decoder)
+                }
+
+                val subtitleSources = subtitle.map(SubtitleOutput::source).distinct()
+                for (source in subtitleSources) {
+                    this += SubtitleDecoding(source, subtitlePipeline.decode.decoder)
+                }
+            }
+
+            else -> emptyList()
         }
     }
 
@@ -56,19 +89,28 @@ class CommandBuilder(
             return emptyList()
         }
 
-        val input = video.first().source
+        val source = video
+            .map(VideoOutput::source)
+            .distinct()
+            .singleOrNull()
+
+        requireNotNull(source) { "video outputs do not share a single source" }
+
         val count = video.size
 
         val filter = buildString {
-            append("[0:$input]")
-            append(pipeline.split(count).joinToString(","))
+            append("[0:$source]")
+            append(videoPipeline.split(count).joinToString(","))
 
-            video.indices.forEach { append("[v$it]") }
+            for (index in video.indices) {
+                append("[v$index]")
+            }
 
-            video.forEachIndexed { index, output ->
-                val transform =
-                    if (!output.scaled) pipeline.encode()
-                    else pipeline.scaleEncode(output.width, output.height)
+            for ((index, output) in video.withIndex()) {
+                val transform = when {
+                    output.scaled -> videoPipeline.scaleEncode(output.width, output.height)
+                    else -> videoPipeline.encode()
+                }
 
                 append(";")
                 append("[v$index]")
@@ -107,13 +149,13 @@ class CommandBuilder(
     }
 
     private fun buildVideoEncode(index: Int, output: VideoOutput): List<String> =
-        output.encoding(index, pipeline.encode.encoder)
+        output.encoding(index, videoPipeline.encode.encoder)
 
     private fun buildAudioEncode(index: Int, output: AudioOutput): List<String> =
-        output.encoding(index, AudioEncoder.Aac) // TODO: dont hardcode encoder
+        output.encoding(index, audioPipeline.encode.encoder)
 
     private fun buildSubtitleEncode(index: Int, output: SubtitleOutput): List<String> =
-        output.encoding(index, SubtitleEncoder.WebVtt) // TODO: dont hardcode encoder
+        output.encoding(index, subtitlePipeline.encode.encoder)
 
     private fun buildVariantMap(): String {
         var video = 0

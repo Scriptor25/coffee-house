@@ -497,9 +497,9 @@ fun getTmdbMetadata(nodes: Nodes) {
     val configuration = context.getConfiguration()
 
     sharedDb {
-        Movie.all().filter { it.items.isEmpty() && it.extra.isEmpty() }.forEach { it.delete() }
-        Season.all().filter { it.episodes.empty() }.forEach { it.delete() }
-        Show.all().filter { it.seasons.empty() }.forEach { it.delete() }
+        Movie.all().filter { it.items.isEmpty() && it.extra.isEmpty() }.forEach(Movie::delete)
+        Season.all().filter { it.episodes.empty() }.forEach(Season::delete)
+        Show.all().filter { it.seasons.empty() }.forEach(Show::delete)
     }
 
     for (node in nodes.movies) {

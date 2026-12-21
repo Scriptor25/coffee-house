@@ -191,11 +191,14 @@ class AudioQuery(
         )
     }
 
-    fun transcode(name: String = "audio$source") {
+    fun transcode(
+        name: String = "audio$source",
+        profile: Profile = Profile.ARCHIVAL,
+    ) {
         output = AudioOutput(
             name,
             source,
-            AudioEncoding.Transcode,
+            AudioEncoding.Transcode(profile, metadata.channels),
             metadata.language,
             metadata.title,
             metadata.default,

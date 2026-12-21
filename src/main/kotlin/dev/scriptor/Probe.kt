@@ -503,16 +503,14 @@ class Probe(
             implementation.supportedSampleFormats = supportedSampleFormats
             implementation.supportedChannelLayouts = supportedChannelLayouts
 
-            supportedHardwareDevices.forEach { device ->
-
-
+            for (device in supportedHardwareDevices) {
                 ImplementationDeviceTable.insert {
                     it[ImplementationDeviceTable.implementation] = implementation.id
                     it[ImplementationDeviceTable.device] = device
                 }
             }
 
-            supportedPixelFormats.forEach { format ->
+            for (format in supportedPixelFormats) {
                 ImplementationFormatTable.insert {
                     it[ImplementationFormatTable.implementation] = implementation.id
                     it[ImplementationFormatTable.format] = format

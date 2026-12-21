@@ -34,10 +34,13 @@ sealed interface AudioEncoding {
             listOf("-c:a:$index", "copy")
     }
 
-    data object Transcode : AudioEncoding {
+    data class Transcode(
+        val profile: Profile,
+        val channels: Int,
+    ) : AudioEncoding {
 
         override fun invoke(index: Int, encoder: AudioEncoder): List<String> =
-            listOf("-c:a:$index", "${encoder.id}") + encoder(index)
+            listOf("-c:a:$index", "${encoder.id}") + encoder(index, profile, channels)
     }
 }
 

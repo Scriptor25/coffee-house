@@ -19,7 +19,9 @@ data object AudioDecoding {
 
     operator fun invoke(index: Int, decoder: AudioDecoder): List<String> = when {
         decoder is AudioDecoder.Null -> emptyList()
-        else -> listOf("-c:a:$index", "${decoder.id}") + decoder(index)
+        else -> listOf(
+            "-c:a:$index", "${decoder.id}",
+        ) + decoder(index)
     }
 }
 
@@ -27,6 +29,8 @@ data object SubtitleDecoding {
 
     operator fun invoke(index: Int, decoder: SubtitleDecoder): List<String> = when {
         decoder is SubtitleDecoder.Null -> emptyList()
-        else -> listOf("-c:s:$index", "${decoder.id}") + decoder(index)
+        else -> listOf(
+            "-c:s:$index", "${decoder.id}",
+        ) + decoder(index)
     }
 }

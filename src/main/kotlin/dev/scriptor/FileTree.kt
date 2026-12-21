@@ -28,9 +28,11 @@ data class Nodes(
     val others: List<Path>,
 ) {
     val paths: List<Path>
-        get() = movies.flatMap { movie -> movie.items + movie.extra } +
-                shows.flatMap { show -> show.seasons.flatMap { season -> season.episodes } } +
-                others
+        get() = buildList {
+            this += movies.flatMap { movie -> movie.items + movie.extra }
+            this += shows.flatMap { show -> show.seasons.flatMap { season -> season.episodes } }
+            this += others
+        }
 }
 
 fun walkFileTree(log: Logger, root: Path): Nodes {
@@ -56,7 +58,7 @@ fun walkFileTree(log: Logger, root: Path): Nodes {
     val others = mutableListOf<Path>()
 
     root.visitFileTree {
-        onPreVisitDirectory { directory, attributes ->
+        onPreVisitDirectory { directory, _ ->
             when {
                 moviesPath != null -> when {
                     moviePath == null -> {
@@ -143,7 +145,7 @@ fun walkFileTree(log: Logger, root: Path): Nodes {
             FileVisitResult.CONTINUE
         }
 
-        onVisitFile { file, attributes ->
+        onVisitFile { file, _ ->
             when {
                 extraPath != null -> movieExtra.add(file)
                 moviePath != null -> movieItems.add(file)
