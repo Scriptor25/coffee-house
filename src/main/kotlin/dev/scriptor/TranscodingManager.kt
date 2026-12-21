@@ -13,6 +13,7 @@ import dev.scriptor.model.Transcoding
 import dev.scriptor.model.TranscodingState
 import dev.scriptor.model.TranscodingTable
 import dev.scriptor.model.ffmpeg.*
+import dev.scriptor.model.media.AudioTrack
 import dev.scriptor.model.media.Media
 import dev.scriptor.model.media.MediaTable
 import dev.scriptor.model.media.VideoTrack
@@ -99,11 +100,11 @@ class TranscodingManager(
             }
         }
 
-        val audioBitrate = media.audio.sumOf { it.bitRate }
+        val audioBitrate = media.audio.sumOf(AudioTrack::bitRate)
 
         val totalBitrate = videoBitrate + audioBitrate
 
-        val estimated = media.duration.toLong() * totalBitrate / 8.0 * 1.3
+        val estimated = media.duration * totalBitrate / 8.0 * 1.3
 
         maxOf(estimated.toLong(), media.size)
     }
@@ -116,7 +117,7 @@ class TranscodingManager(
             ?: return true
 
         if (required > capacity) {
-            log.warning("transcoding ${media.id.value} exceeds cache capacity")
+            log.warning("transcoding ${media.id.value} ($required) exceeds cache capacity ($capacity)")
             return false
         }
 
@@ -125,7 +126,7 @@ class TranscodingManager(
         val used = reservedBytes + committedBytes
 
         if (used + required > capacity) {
-            log.warning("not enough cache space for ${media.id.value}")
+            log.warning("not enough cache space for ${media.id.value} (missing ${used + required - capacity})")
             return false
         }
 
