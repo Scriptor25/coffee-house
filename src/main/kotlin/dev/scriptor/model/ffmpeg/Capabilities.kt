@@ -160,13 +160,27 @@ data object Capabilities {
         else -> 2
     }
 
-    private fun requirementPenalty(
+    fun requirementPenalty(
+        track: VideoTrack,
+        implementation: Implementation,
+    ): Int {
+        return 0
+    }
+
+    fun requirementPenalty(
         track: AudioTrack,
         implementation: Implementation,
     ): Int {
         return sampleRatePenalty(track.sampleRate, implementation.supportedSampleRates) +
                 sampleFormatPenalty(track.sampleFormat, implementation.supportedSampleFormats) +
                 channelLayoutPenalty(track.channelLayout, implementation.supportedChannelLayouts)
+    }
+
+    fun requirementPenalty(
+        track: SubtitleTrack,
+        implementation: Implementation,
+    ): Int {
+        return 0
     }
 
     private fun implementationPenalty(implementation: Implementation): Int {
