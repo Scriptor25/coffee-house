@@ -1,9 +1,9 @@
-package dev.scriptor
+package dev.scriptor.pipeline
 
 import dev.scriptor.backend.VideoBackend
 import dev.scriptor.model.ffmpeg.Capabilities
 
-data class Pipeline(
+class VideoPipeline(
     val decode: VideoBackend,
     val split: VideoBackend,
     val scale: VideoBackend,
@@ -16,7 +16,12 @@ data class Pipeline(
         backend,
     )
 
-    val devices = setOfNotNull(decode.device, split.device, scale.device, encode.device)
+    val devices = setOfNotNull(
+        decode.device,
+        split.device,
+        scale.device,
+        encode.device,
+    )
 
     fun filter(name: String, vararg args: Pair<String?, Any?>): String {
         val args = args
@@ -34,8 +39,11 @@ data class Pipeline(
     fun scaleEncode(
         width: Int,
         height: Int,
-    ): List<String> =
-        transition(split, scale) + scale.scale(width, height) + transition(scale, encode)
+    ): List<String> = buildList {
+        this += transition(split, scale)
+        this += scale.scale(width, height)
+        this += transition(scale, encode)
+    }
 
     private fun transition(
         src: VideoBackend,
@@ -48,16 +56,15 @@ data class Pipeline(
             sd == dd -> emptyList()
 
             else -> {
-                val interop =
-                    if (sd == null || dd == null) null
-                    else Capabilities.getDeviceToDevice(sd, dd)
+                val interop = when {
+                    sd == null || dd == null -> null
+                    else -> Capabilities.getDeviceToDevice(sd, dd)
+                }
 
-                if (interop == null || !interop.derivable) {
-                    src.download() + dst.upload()
-                } else if (!interop.direct) {
-                    listOf(filter("hwmap", "derive_device" to dd))
-                } else {
-                    listOf(filter("hwmap", "derive_device" to dd, "mode" to "direct"))
+                when {
+                    interop == null || !interop.derivable -> src.download() + dst.upload()
+                    !interop.direct -> listOf(filter("hwmap", "derive_device" to dd))
+                    else -> listOf(filter("hwmap", "derive_device" to dd, "mode" to "direct"))
                 }
             }
         }

@@ -2,12 +2,12 @@ package dev.scriptor.encoder.video
 
 import dev.scriptor.Profile
 import dev.scriptor.model.ffmpeg.CodecId
-import dev.scriptor.model.ffmpeg.ImplementationId
+import dev.scriptor.model.ffmpeg.ImplementationName
 
 sealed interface NvidiaVideoEncoder : VideoEncoder {
 
     companion object {
-        fun find(id: ImplementationId): NvidiaVideoEncoder? = when (id) {
+        fun find(id: ImplementationName): NvidiaVideoEncoder? = when (id) {
             AV1.id -> AV1
             H264.id -> H264
             HEVC.id -> HEVC
@@ -26,7 +26,7 @@ sealed interface NvidiaVideoEncoder : VideoEncoder {
 
     data object AV1 : NvidiaVideoEncoder {
 
-        override val id = ImplementationId("av1_nvenc")
+        override val id = ImplementationName("av1_nvenc")
         override val codec = CodecId("av1")
 
         override fun invoke(
@@ -34,12 +34,12 @@ sealed interface NvidiaVideoEncoder : VideoEncoder {
             profile: Profile,
             bitrate: Long
         ): List<String> = listOf(
-            "-preset:v:$index", preset(profile),
-            "-rc:v:$index", "vbr",
-            "-cq:v:$index", cq(profile).toString(),
-            "-b:v:$index", bitrate.toString(),
-            "-maxrate:v:$index", bitrate.toString(),
-            "-bufsize:v:$index", (bitrate * 2).toString(),
+            "-preset:$index", preset(profile),
+            "-rc:$index", "vbr",
+            "-cq:$index", cq(profile).toString(),
+            "-b:$index", bitrate.toString(),
+            "-maxrate:$index", bitrate.toString(),
+            "-bufsize:$index", (bitrate * 2).toString(),
         )
 
         private fun cq(profile: Profile): Int = when (profile) {
@@ -53,7 +53,7 @@ sealed interface NvidiaVideoEncoder : VideoEncoder {
 
     data object H264 : NvidiaVideoEncoder {
 
-        override val id = ImplementationId("h264_nvenc")
+        override val id = ImplementationName("h264_nvenc")
         override val codec = CodecId("h264")
 
         override fun invoke(
@@ -61,12 +61,12 @@ sealed interface NvidiaVideoEncoder : VideoEncoder {
             profile: Profile,
             bitrate: Long
         ): List<String> = listOf(
-            "-preset:v:$index", preset(profile),
-            "-rc:v:$index", "vbr",
-            "-cq:v:$index", cq(profile).toString(),
-            "-b:v:$index", bitrate.toString(),
-            "-maxrate:v:$index", bitrate.toString(),
-            "-bufsize:v:$index", (bitrate * 2).toString(),
+            "-preset:$index", preset(profile),
+            "-rc:$index", "vbr",
+            "-cq:$index", cq(profile).toString(),
+            "-b:$index", bitrate.toString(),
+            "-maxrate:$index", bitrate.toString(),
+            "-bufsize:$index", (bitrate * 2).toString(),
         )
 
         private fun cq(profile: Profile): Int = when (profile) {
@@ -80,7 +80,7 @@ sealed interface NvidiaVideoEncoder : VideoEncoder {
 
     data object HEVC : NvidiaVideoEncoder {
 
-        override val id = ImplementationId("hevc_nvenc")
+        override val id = ImplementationName("hevc_nvenc")
         override val codec = CodecId("hevc")
 
         override fun invoke(
@@ -88,12 +88,12 @@ sealed interface NvidiaVideoEncoder : VideoEncoder {
             profile: Profile,
             bitrate: Long
         ): List<String> = listOf(
-            "-preset:v:$index", preset(profile),
-            "-rc:v:$index", "vbr",
-            "-cq:v:$index", cq(profile).toString(),
-            "-b:v:$index", bitrate.toString(),
-            "-maxrate:v:$index", bitrate.toString(),
-            "-bufsize:v:$index", (bitrate * 2).toString(),
+            "-preset:$index", preset(profile),
+            "-rc:$index", "vbr",
+            "-cq:$index", cq(profile).toString(),
+            "-b:$index", bitrate.toString(),
+            "-maxrate:$index", bitrate.toString(),
+            "-bufsize:$index", (bitrate * 2).toString(),
         )
 
         private fun cq(profile: Profile): Int = when (profile) {

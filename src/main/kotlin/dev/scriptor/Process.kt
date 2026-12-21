@@ -6,7 +6,11 @@ import java.util.logging.Logger
 fun Process.attach(log: Logger, level: Level = Level.INFO) {
     errorStream
         .bufferedReader()
-        .useLinesAsync { lines -> lines.forEach { line -> log.log(level, line) } }
+        .useLinesAsync { lines ->
+            for (line in lines) {
+                log.log(level, line)
+            }
+        }
 }
 
 context(parent: Logger)

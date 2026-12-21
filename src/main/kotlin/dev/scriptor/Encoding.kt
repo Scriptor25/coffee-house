@@ -11,7 +11,7 @@ sealed interface VideoEncoding {
     data object Copy : VideoEncoding {
 
         override fun invoke(index: Int, encoder: VideoEncoder): List<String> =
-            listOf("-c:v:$index", "copy")
+            listOf("-c:$index", "copy")
     }
 
     data class Transcode(
@@ -20,7 +20,7 @@ sealed interface VideoEncoding {
     ) : VideoEncoding {
 
         override fun invoke(index: Int, encoder: VideoEncoder): List<String> =
-            listOf("-c:v:$index", "${encoder.id}") + encoder(index, profile, bitrate)
+            listOf("-c:$index", "${encoder.id}") + encoder(index, profile, bitrate)
     }
 }
 
@@ -31,13 +31,16 @@ sealed interface AudioEncoding {
     data object Copy : AudioEncoding {
 
         override fun invoke(index: Int, encoder: AudioEncoder): List<String> =
-            listOf("-c:a:$index", "copy")
+            listOf("-c:$index", "copy")
     }
 
-    data object Transcode : AudioEncoding {
+    data class Transcode(
+        val profile: Profile,
+        val channels: Int,
+    ) : AudioEncoding {
 
         override fun invoke(index: Int, encoder: AudioEncoder): List<String> =
-            listOf("-c:a:$index", "${encoder.id}") + encoder(index)
+            listOf("-c:$index", "${encoder.id}") + encoder(index, profile, channels)
     }
 }
 
@@ -48,12 +51,12 @@ sealed interface SubtitleEncoding {
     data object Copy : SubtitleEncoding {
 
         override fun invoke(index: Int, encoder: SubtitleEncoder): List<String> =
-            listOf("-c:s:$index", "copy")
+            listOf("-c:$index", "copy")
     }
 
     data object Transcode : SubtitleEncoding {
 
         override fun invoke(index: Int, encoder: SubtitleEncoder): List<String> =
-            listOf("-c:s:$index", "${encoder.id}") + encoder(index)
+            listOf("-c:$index", "${encoder.id}") + encoder(index)
     }
 }

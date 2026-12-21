@@ -42,10 +42,10 @@ class OutputQuery(
 ) {
     private val outputs = mutableListOf<Output>()
 
-    fun video(index: Int, block: VideoQuery.() -> Unit) {
+    fun video(source: Int, block: VideoQuery.() -> Unit) {
         VideoQuery(
-            metadata.video.first { it.index == index },
-            index,
+            metadata.video.single { it.index == source },
+            source,
         )
             .apply(block)
             .build()
@@ -62,10 +62,10 @@ class OutputQuery(
             .also(outputs::addAll)
     }
 
-    fun audio(index: Int, block: AudioQuery.() -> Unit) {
+    fun audio(source: Int, block: AudioQuery.() -> Unit) {
         AudioQuery(
-            metadata.audio.first { it.index == index },
-            index,
+            metadata.audio.single { it.index == source },
+            source,
         )
             .apply(block)
             .build()
@@ -82,10 +82,10 @@ class OutputQuery(
             .also(outputs::addAll)
     }
 
-    fun subtitle(index: Int, block: SubtitleQuery.() -> Unit) {
+    fun subtitle(source: Int, block: SubtitleQuery.() -> Unit) {
         SubtitleQuery(
-            metadata.subtitles.first { it.index == index },
-            index,
+            metadata.subtitles.single { it.index == source },
+            source,
         )
             .apply(block)
             .build()
@@ -191,11 +191,14 @@ class AudioQuery(
         )
     }
 
-    fun transcode(name: String = "audio$source") {
+    fun transcode(
+        name: String = "audio$source",
+        profile: Profile = Profile.ARCHIVAL,
+    ) {
         output = AudioOutput(
             name,
             source,
-            AudioEncoding.Transcode,
+            AudioEncoding.Transcode(profile, metadata.channels),
             metadata.language,
             metadata.title,
             metadata.default,

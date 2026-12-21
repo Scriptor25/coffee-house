@@ -1,6 +1,7 @@
 package dev.scriptor
 
 import dev.scriptor.model.ffmpeg.*
+import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.select
 import java.io.BufferedReader
@@ -39,8 +40,8 @@ class Probe(
 
         val filters = probeFilters()
 
-        val decodersMap = mutableMapOf<CodecId, Set<ImplementationId>>()
-        val encodersMap = mutableMapOf<CodecId, Set<ImplementationId>>()
+        val decodersMap = mutableMapOf<CodecId, Set<ImplementationName>>()
+        val encodersMap = mutableMapOf<CodecId, Set<ImplementationName>>()
 
         probeCodecs(decodersMap, encodersMap)
 
@@ -153,8 +154,8 @@ class Probe(
     }
 
     private fun probeCodecs(
-        decodersMap: MutableMap<CodecId, Set<ImplementationId>>,
-        encodersMap: MutableMap<CodecId, Set<ImplementationId>>,
+        decodersMap: MutableMap<CodecId, Set<ImplementationName>>,
+        encodersMap: MutableMap<CodecId, Set<ImplementationName>>,
     ) {
         log.fine("probe codecs")
 
@@ -177,7 +178,7 @@ class Probe(
         )
     }
 
-    private fun probeDecoders(codecMap: Map<ImplementationId, CodecId>): List<Implementation> {
+    private fun probeDecoders(codecMap: Map<ImplementationName, CodecId>): List<Implementation> {
         log.fine("probe decoders")
 
         val result = command(
@@ -195,7 +196,7 @@ class Probe(
         return parseImplementations(result.stdout, ImplementationDirection.DECODE, codecMap)
     }
 
-    private fun probeEncoders(codecMap: Map<ImplementationId, CodecId>): List<Implementation> {
+    private fun probeEncoders(codecMap: Map<ImplementationName, CodecId>): List<Implementation> {
         log.fine("probe encoders")
 
         val result = command(
@@ -388,8 +389,8 @@ class Probe(
 
     private fun parseCodecs(
         text: String,
-        decodersMap: MutableMap<CodecId, Set<ImplementationId>>,
-        encodersMap: MutableMap<CodecId, Set<ImplementationId>>,
+        decodersMap: MutableMap<CodecId, Set<ImplementationName>>,
+        encodersMap: MutableMap<CodecId, Set<ImplementationName>>,
     ) {
         val existing = localDb {
             CodecTable
@@ -415,13 +416,14 @@ class Probe(
             } ?: continue
 
             val id = CodecId(name)
-            if (id in existing) continue
+            if (id in existing)
+                continue
 
             val decoders = parseSpaceSeparatedSequence(codecDecodersRegex, description)
-                .map(::ImplementationId)
+                .map(::ImplementationName)
                 .toSet()
             val encoders = parseSpaceSeparatedSequence(codecEncodersRegex, description)
-                .map(::ImplementationId)
+                .map(::ImplementationName)
                 .toSet()
 
             decodersMap[id] = decoders
@@ -503,16 +505,14 @@ class Probe(
             implementation.supportedSampleFormats = supportedSampleFormats
             implementation.supportedChannelLayouts = supportedChannelLayouts
 
-            supportedHardwareDevices.forEach { device ->
-
-
+            for (device in supportedHardwareDevices) {
                 ImplementationDeviceTable.insert {
                     it[ImplementationDeviceTable.implementation] = implementation.id
                     it[ImplementationDeviceTable.device] = device
                 }
             }
 
-            supportedPixelFormats.forEach { format ->
+            for (format in supportedPixelFormats) {
                 ImplementationFormatTable.insert {
                     it[ImplementationFormatTable.implementation] = implementation.id
                     it[ImplementationFormatTable.format] = format
@@ -528,12 +528,13 @@ class Probe(
     private fun parseImplementations(
         text: String,
         direction: ImplementationDirection,
-        codecMap: Map<ImplementationId, CodecId>,
+        codecMap: Map<ImplementationName, CodecId>,
     ): List<Implementation> {
         val existing = localDb {
             ImplementationTable
-                .select(ImplementationTable.id)
-                .map { it[ImplementationTable.id].value }
+                .select(ImplementationTable.name, ImplementationTable.direction)
+                .where(ImplementationTable.direction eq direction)
+                .map { it[ImplementationTable.name] }
                 .toSet()
         }
 
@@ -543,12 +544,12 @@ class Probe(
             val match = implementationLineRegex.matchEntire(line) ?: continue
 
             val flags = match.groupValues[1]
-            val name = match.groupValues[2]
+            val nameValue = match.groupValues[2]
 
-            val id = ImplementationId(name)
-            if (id in existing) continue
+            val name = ImplementationName(nameValue)
+            if (name in existing) continue
 
-            val codecId = codecMap[id]
+            val codecId = codecMap[name]
 
             val codecType = when (val c = flags[0]) {
                 'V' -> CodecType.VIDEO
@@ -570,9 +571,10 @@ class Probe(
                     error("codec type mismatch")
                 }
 
-                Implementation.new(id) {
-                    this.codec = codec
+                Implementation.new {
+                    this.name = name
                     this.direction = direction
+                    this.codec = codec
                     this.frameLevelMultithreading = frameLevelMultithreading
                     this.sliceLevelMultithreading = sliceLevelMultithreading
                     this.experimental = experimental

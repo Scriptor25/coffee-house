@@ -82,11 +82,13 @@ class PlaybackContext {
         val instant = Clock.System.now()
 
         sharedDb {
-            Playback
+            val entries = Playback
                 .all()
                 .forUpdate()
                 .filter { it.expiresAt < instant }
-                .forEach { it.delete() }
+            for (entry in entries) {
+                entry.delete()
+            }
         }
     }
 }
