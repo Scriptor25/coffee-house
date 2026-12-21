@@ -19,8 +19,12 @@ sealed interface VideoEncoding {
         val bitrate: Long,
     ) : VideoEncoding {
 
-        override fun invoke(index: Int, encoder: VideoEncoder): List<String> =
-            listOf("-c:$index", "${encoder.id}") + encoder(index, profile, bitrate)
+        override fun invoke(index: Int, encoder: VideoEncoder): List<String> = when {
+            encoder is VideoEncoder.Null -> emptyList()
+            else -> listOf(
+                "-c:$index", "${encoder.id}",
+            ) + encoder(index, profile, bitrate)
+        }
     }
 }
 
@@ -39,8 +43,12 @@ sealed interface AudioEncoding {
         val channels: Int,
     ) : AudioEncoding {
 
-        override fun invoke(index: Int, encoder: AudioEncoder): List<String> =
-            listOf("-c:$index", "${encoder.id}") + encoder(index, profile, channels)
+        override fun invoke(index: Int, encoder: AudioEncoder): List<String> = when {
+            encoder is AudioEncoder.Null -> emptyList()
+            else -> listOf(
+                "-c:$index", "${encoder.id}",
+            ) + encoder(index, profile, channels)
+        }
     }
 }
 
@@ -56,7 +64,11 @@ sealed interface SubtitleEncoding {
 
     data object Transcode : SubtitleEncoding {
 
-        override fun invoke(index: Int, encoder: SubtitleEncoder): List<String> =
-            listOf("-c:$index", "${encoder.id}") + encoder(index)
+        override fun invoke(index: Int, encoder: SubtitleEncoder): List<String> = when {
+            encoder is SubtitleEncoder.Null -> emptyList()
+            else -> listOf(
+                "-c:$index", "${encoder.id}",
+            ) + encoder(index)
+        }
     }
 }

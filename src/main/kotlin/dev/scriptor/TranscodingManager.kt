@@ -247,6 +247,10 @@ class TranscodingManager(
     }
 
     private fun createVideoBackend(device: Device?, input: Codec, output: Codec): VideoBackend {
+        val deviceName = device?.id?.value
+        val inputName = input.id.value
+        val outputName = output.id.value
+
         val decoders = Capabilities.getDecoders(input, device)
         val encoders = Capabilities.getEncoders(output, device)
 
@@ -260,22 +264,30 @@ class TranscodingManager(
             ?.name
 
         val videoDecoder = when (decoderName) {
-            null -> VideoDecoder.Null
+            null -> {
+                log.warning("no decoder for codec '${inputName}' with device '${deviceName}'")
+                VideoDecoder.Null
+            }
+
             else -> when (val x = VideoDecoder.find(decoderName)) {
                 null -> {
                     log.warning("decoder '$decoderName' not implemented")
-                    VideoDecoder.Generic(decoderName, input.id.value, device?.id?.value)
+                    VideoDecoder.Generic(decoderName, inputName, deviceName)
                 }
 
                 else -> x
             }
         }
         val videoEncoder = when (encoderName) {
-            null -> VideoEncoder.Null
+            null -> {
+                log.warning("no encoder for codec '${outputName}' with device '${deviceName}'")
+                VideoEncoder.Null
+            }
+
             else -> when (val x = VideoEncoder.find(encoderName)) {
                 null -> {
                     log.warning("encoder '$encoderName' not implemented")
-                    VideoEncoder.Generic(encoderName, output.id.value)
+                    VideoEncoder.Generic(encoderName, outputName)
                 }
 
                 else -> x
@@ -297,8 +309,8 @@ class TranscodingManager(
             }
 
             else -> {
-                val backend = DeviceBackend.find(device.id.value)
-                    ?: error("device '$device' not implemented")
+                val backend = DeviceBackend.find(deviceName!!)
+                    ?: error("device '$deviceName' not implemented")
 
                 val scale = backend.scale
 
@@ -319,6 +331,10 @@ class TranscodingManager(
     }
 
     private fun createAudioBackend(device: Device?, input: Codec, output: Codec): AudioBackend {
+        val deviceName = device?.id?.value
+        val inputName = input.id.value
+        val outputName = output.id.value
+
         val decoders = Capabilities.getDecoders(input, device)
         val encoders = Capabilities.getEncoders(output, device)
 
@@ -332,22 +348,30 @@ class TranscodingManager(
             ?.name
 
         val audioDecoder = when (decoderName) {
-            null -> AudioDecoder.Null
+            null -> {
+                log.warning("no decoder for codec '${inputName}' with device '${deviceName}'")
+                AudioDecoder.Null
+            }
+
             else -> when (val x = AudioDecoder.find(decoderName)) {
                 null -> {
                     log.warning("decoder '$decoderName' not implemented")
-                    AudioDecoder.Generic(decoderName, input.id.value)
+                    AudioDecoder.Generic(decoderName, inputName)
                 }
 
                 else -> x
             }
         }
         val audioEncoder = when (encoderName) {
-            null -> AudioEncoder.Null
+            null -> {
+                log.warning("no encoder for codec '${outputName}' with device '${deviceName}'")
+                AudioEncoder.Null
+            }
+
             else -> when (val x = AudioEncoder.find(encoderName)) {
                 null -> {
                     log.warning("encoder '$encoderName' not implemented")
-                    AudioEncoder.Generic(encoderName, output.id.value)
+                    AudioEncoder.Generic(encoderName, outputName)
                 }
 
                 else -> x
@@ -363,6 +387,10 @@ class TranscodingManager(
     }
 
     private fun createSubtitleBackend(device: Device?, input: Codec, output: Codec): SubtitleBackend {
+        val deviceName = device?.id?.value
+        val inputName = input.id.value
+        val outputName = output.id.value
+
         val decoders = Capabilities.getDecoders(input, device)
         val encoders = Capabilities.getEncoders(output, device)
 
@@ -376,22 +404,30 @@ class TranscodingManager(
             ?.name
 
         val subtitleDecoder = when (decoderName) {
-            null -> SubtitleDecoder.Null
+            null -> {
+                log.warning("no decoder for codec '${inputName}' with device '${deviceName}'")
+                SubtitleDecoder.Null
+            }
+
             else -> when (val x = SubtitleDecoder.find(decoderName)) {
                 null -> {
                     log.warning("decoder '$decoderName' not implemented")
-                    SubtitleDecoder.Generic(decoderName, input.id.value)
+                    SubtitleDecoder.Generic(decoderName, inputName)
                 }
 
                 else -> x
             }
         }
         val subtitleEncoder = when (encoderName) {
-            null -> SubtitleEncoder.Null
+            null -> {
+                log.warning("no encoder for codec '${outputName}' with device '${deviceName}'")
+                SubtitleEncoder.Null
+            }
+
             else -> when (val x = SubtitleEncoder.find(encoderName)) {
                 null -> {
                     log.warning("encoder '$encoderName' not implemented")
-                    SubtitleEncoder.Generic(encoderName, output.id.value)
+                    SubtitleEncoder.Generic(encoderName, outputName)
                 }
 
                 else -> x
