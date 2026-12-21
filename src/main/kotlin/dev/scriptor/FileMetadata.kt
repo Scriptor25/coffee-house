@@ -202,7 +202,7 @@ fun getFileMetadata(path: Path) {
 
                 val width = stream.width?.toInt()
                 val height = stream.height?.toInt()
-                val bitRate = stream.bitRate?.toLongOrNull() ?: 0L
+                val bitRate = stream.bitRate?.toLongOrNull()
                 val frameRate = parseFrameRate(stream.avgFrameRate)
                 val profile = stream.profile
                 val level = stream.level?.toInt()
@@ -219,9 +219,10 @@ fun getFileMetadata(path: Path) {
                         this.codec = codec
                         this.width = width!!
                         this.height = height!!
-                        this.bitRate = if (bitRate == 0L)
-                            size * 8L * 1000L / (duration * 1000.0).toLong()
-                        else bitRate
+                        this.bitRate = when (bitRate) {
+                            null -> ((size * 8L).toDouble() / duration).toLong()
+                            else -> bitRate
+                        }
                         this.frameRate = frameRate
                         this.profile = profile
                         this.level = level
@@ -235,7 +236,7 @@ fun getFileMetadata(path: Path) {
             "audio" -> {
                 requireNotNull(codec)
 
-                val bitRate = stream.bitRate?.toLongOrNull() ?: 0L
+                val bitRate = stream.bitRate?.toLongOrNull()
                 val sampleRate = stream.sampleRate?.toLong()
                 val channels = stream.channels?.toInt()
 
@@ -250,7 +251,10 @@ fun getFileMetadata(path: Path) {
                         this.media = media
                         this.index = index
                         this.codec = codec
-                        this.bitRate = bitRate
+                        this.bitRate = when (bitRate) {
+                            null -> ((size * 8L).toDouble() / duration).toLong()
+                            else -> bitRate
+                        }
                         this.sampleRate = sampleRate!!
                         this.channels = channels!!
                         this.language = language
