@@ -15,7 +15,7 @@ class CommandBuilder(
     val input: Path,
     val cache: Path,
     val outputs: List<Output>,
-    val videoPipeline: VideoPipeline,
+    val videoPipelines: Map<Int, VideoPipeline>,
     val audioPipelines: Map<Int, AudioPipeline>,
     val subtitlePipelines: Map<Int, SubtitlePipeline>,
 ) {
@@ -39,7 +39,7 @@ class CommandBuilder(
     private fun buildDevices(): List<String> {
         val devices: Set<Device> =
             buildSet {
-                this += videoPipeline.devices
+                this += videoPipelines.values.flatMap { it.devices }
                 this += audioPipelines.values.flatMap { it.devices }
                 this += subtitlePipelines.values.flatMap { it.devices }
             }
@@ -58,14 +58,14 @@ class CommandBuilder(
         return when {
             enable -> buildList {
                 val video = outputs.filterIsInstance<VideoOutput>()
-                val audio = outputs.filterIsInstance<AudioOutput>()
-                val subtitles = outputs.filterIsInstance<SubtitleOutput>()
-
                 val videoSources = video.map(VideoOutput::source).distinct()
                 for (source in videoSources) {
+                    val videoPipeline = videoPipelines[source]
+                        ?: error("missing video pipeline for track $source")
                     this += VideoDecoding(source, videoPipeline.decode.decoder)
                 }
 
+                val audio = outputs.filterIsInstance<AudioOutput>()
                 val audioSources = audio.map(AudioOutput::source).distinct()
                 for (source in audioSources) {
                     val audioPipeline = audioPipelines[source]
@@ -73,6 +73,7 @@ class CommandBuilder(
                     this += AudioDecoding(source, audioPipeline.decode.decoder)
                 }
 
+                val subtitles = outputs.filterIsInstance<SubtitleOutput>()
                 val subtitleSources = subtitles.map(SubtitleOutput::source).distinct()
                 for (source in subtitleSources) {
                     val subtitlePipeline = subtitlePipelines[source]
@@ -92,33 +93,35 @@ class CommandBuilder(
             return emptyList()
         }
 
-        val source = video
-            .map(VideoOutput::source)
-            .distinct()
-            .singleOrNull()
-
-        requireNotNull(source) { "video outputs do not share a single source" }
-
-        val count = video.size
+        val sources = video.map(VideoOutput::source).distinct()
+        val counts = sources.associateWith { source -> video.filter { it.source == source }.size }
 
         val filter = buildString {
-            append("[0:$source]")
-            append(videoPipeline.split(count).joinToString(","))
+            for (source in sources) {
+                val videoPipeline = videoPipelines[source]
+                    ?: error("missing video pipeline for track $source")
 
-            for (index in video.indices) {
-                append("[v$index]")
-            }
+                val count = counts[source]
+                    ?: error("missing mapping for track $source")
 
-            for ((index, output) in video.withIndex()) {
-                val transform = when {
-                    output.scaled -> videoPipeline.scaleEncode(output.width, output.height)
-                    else -> videoPipeline.encode()
+                append("[0:$source]")
+                append(videoPipeline.split(count).joinToString(","))
+
+                for (index in video.indices) {
+                    append("[v$index]")
                 }
 
-                append(";")
-                append("[v$index]")
-                append(transform.ifEmpty { listOf("null") }.joinToString(","))
-                append("[s$index]")
+                for ((index, output) in video.withIndex()) {
+                    val transform = when {
+                        output.scaled -> videoPipeline.scaleEncode(output.width, output.height)
+                        else -> videoPipeline.encode()
+                    }
+
+                    append(";")
+                    append("[v$index]")
+                    append(transform.ifEmpty { listOf("null") }.joinToString(","))
+                    append("[s$index]")
+                }
             }
         }
 
@@ -147,8 +150,12 @@ class CommandBuilder(
         }
     }
 
-    private fun buildVideoEncode(index: Int, output: VideoOutput): List<String> =
-        output.encoding(index, videoPipeline.encode.encoder)
+    private fun buildVideoEncode(index: Int, output: VideoOutput): List<String> {
+        val source = output.source
+        val videoPipeline = videoPipelines[source]
+            ?: error("missing video pipeline for track $source")
+        return output.encoding(index, videoPipeline.encode.encoder)
+    }
 
     private fun buildAudioEncode(index: Int, output: AudioOutput): List<String> {
         val source = output.source

@@ -462,7 +462,7 @@ class Probe(
         val result = command(
             "-hide_banner",
             "-loglevel", "error",
-            "-h", "$kind=${implementation.id}",
+            "-h", "$kind=${implementation.name}",
         )
 
         if (result.error) {

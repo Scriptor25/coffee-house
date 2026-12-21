@@ -5,7 +5,6 @@ import dev.scriptor.model.TranscodingState
 import dev.scriptor.model.TranscodingTable
 import dev.scriptor.model.ffmpeg.CodecId
 import dev.scriptor.model.media.Media
-import dev.scriptor.model.media.VideoTrack
 import dev.scriptor.pipeline.AudioPipeline
 import dev.scriptor.pipeline.SubtitlePipeline
 import dev.scriptor.pipeline.VideoPipeline
@@ -59,12 +58,11 @@ data class NewTranscodingTask(
     override val media: Media,
     override val path: Path,
     val group: ThreadGroup,
-    val video: VideoTrack?,
-    val variants: List<Variant>,
+    val variants: Map<Int, List<Variant>>,
     val ffmpeg: String,
     val enable: Boolean,
     val device: String?,
-    val videoPipeline: VideoPipeline,
+    val videoPipelines: Map<Int, VideoPipeline>,
     val audioPipelines: Map<Int, AudioPipeline>,
     val subtitlePipelines: Map<Int, SubtitlePipeline>,
     val reserve: () -> Boolean,
@@ -175,24 +173,21 @@ data class NewTranscodingTask(
                 outputs(media) {
                     when {
                         enable -> {
-                            when (video) {
-                                null -> Unit
-                                else -> {
-                                    video(video) {
-                                        for (variant in variants) {
-                                            when (variant) {
-                                                is OriginalVariant -> transcode(
-                                                    variant.name,
-                                                )
+                            for (video in media.video) {
+                                video(video) {
+                                    for (variant in variants[video.index].orEmpty()) {
+                                        when (variant) {
+                                            is OriginalVariant -> transcode(
+                                                variant.name,
+                                            )
 
-                                                is ScaleVariant -> transcode(
-                                                    variant.name,
-                                                    variant.profile,
-                                                    variant.bitrate,
-                                                    variant.width,
-                                                    variant.height,
-                                                )
-                                            }
+                                            is ScaleVariant -> transcode(
+                                                variant.name,
+                                                variant.profile,
+                                                variant.bitrate,
+                                                variant.width,
+                                                variant.height,
+                                            )
                                         }
                                     }
                                 }
@@ -214,22 +209,19 @@ data class NewTranscodingTask(
                         }
 
                         else -> {
-                            when (video) {
-                                null -> Unit
-                                else -> {
-                                    video(video) {
-                                        for (variant in variants) {
-                                            when (variant) {
-                                                is OriginalVariant -> copy(
-                                                    variant.name,
-                                                )
+                            for (video in media.video) {
+                                video(video) {
+                                    for (variant in variants[video.index].orEmpty()) {
+                                        when (variant) {
+                                            is OriginalVariant -> copy(
+                                                variant.name,
+                                            )
 
-                                                is ScaleVariant -> copy(
-                                                    variant.name,
-                                                    variant.width,
-                                                    variant.height,
-                                                )
-                                            }
+                                            is ScaleVariant -> copy(
+                                                variant.name,
+                                                variant.width,
+                                                variant.height,
+                                            )
                                         }
                                     }
                                 }
@@ -260,7 +252,7 @@ data class NewTranscodingTask(
                 media.path,
                 path,
                 outputs,
-                videoPipeline,
+                videoPipelines,
                 audioPipelines,
                 subtitlePipelines,
             ).build()

@@ -87,13 +87,14 @@ class TranscodingManager(
 
     private fun estimateSize(
         media: Media,
-        video: VideoTrack?,
-        variants: List<Variant>,
+        variants: Map<Int, List<Variant>>,
     ): Long = sharedDb {
-        val videoBitrate = variants.sumOf {
-            when (it) {
-                is OriginalVariant -> video?.bitRate ?: 0L
-                is ScaleVariant -> it.bitrate
+        val videoBitrate = media.video.sumOf { track ->
+            variants[track.index].orEmpty().sumOf { variant ->
+                when (variant) {
+                    is OriginalVariant -> track.bitRate
+                    is ScaleVariant -> variant.bitrate
+                }
             }
         }
 
@@ -101,7 +102,7 @@ class TranscodingManager(
 
         val totalBitrate = videoBitrate + audioBitrate
 
-        val estimated = media.duration * totalBitrate / 8.0 * 1.3
+        val estimated = media.duration * (totalBitrate / 8L) * 1.3
 
         maxOf(estimated.toLong(), media.size)
     }
@@ -428,39 +429,20 @@ class TranscodingManager(
     }
 
     private fun createNewTranscodingTask(media: Media, path: Path): NewTranscodingTask {
-        lateinit var variants: List<Variant>
-        lateinit var videoPipeline: VideoPipeline
-
         val video = sharedDb { media.video.toList() }
         val audio = sharedDb { media.audio.toList() }
         val subtitles = sharedDb { media.subtitles.toList() }
 
-        require(video.size in 0..1) { "too many video tracks" }
+        val variants = mutableMapOf<Int, List<Variant>>()
 
-        val videoTrack = video.singleOrNull()
+        val videoPipelines = video.associate { track ->
+            track.index to localDb {
+                variants[track.index] = variants(track)
 
-        when (videoTrack) {
-            null -> {
-                variants = emptyList()
-                videoPipeline = VideoPipeline(object : VideoBackend {
-                    override val device = null
-                    override val decoder = VideoDecoder.Null
-                    override val encoder = VideoEncoder.Null
-
-                    override fun upload(): List<String> = emptyList()
-                    override fun download(): List<String> = emptyList()
-                    override fun scale(width: Int, height: Int): List<String> =
-                        listOf("scale=w=$width:h=$height")
-                })
-            }
-
-            else -> localDb {
-                variants = variants(videoTrack)
-
-                val input = Codec[CodecId(videoTrack.codec)]
+                val input = Codec[CodecId(track.codec)]
                 val output = Codec[requirements.video]
 
-                val forceSoftwareDecode = videoTrack.codec in requirements.forceSoftwareDecode
+                val forceSoftwareDecode = track.codec in requirements.forceSoftwareDecode
 
                 val decodeDevices = Capabilities.getDevicesForDecoding(input)
                 val encodeDevices = Capabilities.getDevicesForEncoding(output)
@@ -470,36 +452,36 @@ class TranscodingManager(
                     else -> decodeDevices
                         .intersect(encodeDevices)
                         .filter { device ->
-                            Capabilities.selectDecoder(videoTrack, input, device) != null &&
-                                    Capabilities.selectEncoder(videoTrack, output, device) != null
+                            Capabilities.selectDecoder(track, input, device) != null &&
+                                    Capabilities.selectEncoder(track, output, device) != null
                         }
                         .minWithOrNull(compareBy<Device> { device ->
-                            Capabilities.selectEncoder(videoTrack, output, device)
-                                ?.let { Capabilities.requirementPenalty(videoTrack, it) }
+                            Capabilities.selectEncoder(track, output, device)
+                                ?.let { Capabilities.requirementPenalty(track, it) }
                                 ?: Int.MAX_VALUE
                         }.thenComparing(Capabilities::compare))
                 }
 
-                videoPipeline = when (transcodeDevice) {
+                when (transcodeDevice) {
                     null -> {
                         val decodeDevice = when {
                             forceSoftwareDecode -> null
                             else -> decodeDevices
-                                .filter { device -> Capabilities.selectDecoder(videoTrack, input, device) != null }
+                                .filter { device -> Capabilities.selectDecoder(track, input, device) != null }
                                 .minWithOrNull(Capabilities::compare)
                         }
                         val encodeDevice = encodeDevices
-                            .filter { device -> Capabilities.selectEncoder(videoTrack, output, device) != null }
+                            .filter { device -> Capabilities.selectEncoder(track, output, device) != null }
                             .minWithOrNull(compareBy<Device> { device ->
-                                Capabilities.selectEncoder(videoTrack, output, device)
-                                    ?.let { Capabilities.requirementPenalty(videoTrack, it) }
+                                Capabilities.selectEncoder(track, output, device)
+                                    ?.let { Capabilities.requirementPenalty(track, it) }
                                     ?: Int.MAX_VALUE
                             }.thenComparing(Capabilities::compare))
 
-                        val decodeBackend = createVideoBackend(videoTrack, decodeDevice, input, output)
+                        val decodeBackend = createVideoBackend(track, decodeDevice, input, output)
                         val encodeBackend = when {
                             decodeDevice == encodeDevice -> decodeBackend
-                            else -> createVideoBackend(videoTrack, encodeDevice, input, output)
+                            else -> createVideoBackend(track, encodeDevice, input, output)
                         }
 
                         val splitScaleBackend = when {
@@ -516,7 +498,7 @@ class TranscodingManager(
                     }
 
                     else -> {
-                        val backend = createVideoBackend(videoTrack, transcodeDevice, input, output)
+                        val backend = createVideoBackend(track, transcodeDevice, input, output)
 
                         VideoPipeline(backend)
                     }
@@ -648,22 +630,17 @@ class TranscodingManager(
             }
         }
 
-        val estimatedSize = estimateSize(
-            media,
-            videoTrack,
-            variants,
-        )
+        val estimatedSize = estimateSize(media, variants)
 
         return NewTranscodingTask(
             media,
             path,
             group,
-            videoTrack,
             variants,
             ffmpeg,
             requirements.enable,
             requirements.device,
-            videoPipeline,
+            videoPipelines,
             audioPipelines,
             subtitlePipelines,
             { reserve(media, estimatedSize) },
