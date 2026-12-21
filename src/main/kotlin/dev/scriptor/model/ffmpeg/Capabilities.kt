@@ -134,10 +134,10 @@ data object Capabilities {
     }
 
     private fun sampleRatePenalty(
-        source: Long,
+        source: Long?,
         supported: Set<Long>,
     ): Int = when {
-        source in supported -> 0
+        source == null || source in supported -> 0
         supported.isEmpty() -> 1
         else -> 2
     }

@@ -14,6 +14,8 @@ sealed interface Variant {
 
 data object OriginalVariant : Variant {
     override val name: String = "original"
+
+    const val BITRATE = 24_000_000L
 }
 
 data class ScaleVariant(

@@ -206,6 +206,10 @@ fun getFileMetadata(path: Path) {
 
                 val width = stream.width?.toInt()
                 val height = stream.height?.toInt()
+
+                requireNotNull(width)
+                requireNotNull(height)
+
                 val bitRate = stream.bitRate?.toLongOrNull()
                 val frameRate = parseFrameRate(stream.avgFrameRate)
                 val profile = stream.profile
@@ -221,12 +225,9 @@ fun getFileMetadata(path: Path) {
                         this.media = media
                         this.index = index
                         this.codec = codec
-                        this.width = width!!
-                        this.height = height!!
-                        this.bitRate = when (bitRate) {
-                            null -> ((size * 8L).toDouble() / duration).toLong()
-                            else -> bitRate
-                        }
+                        this.width = width
+                        this.height = height
+                        this.bitRate = bitRate
                         this.frameRate = frameRate
                         this.profile = profile
                         this.level = level
@@ -252,18 +253,12 @@ fun getFileMetadata(path: Path) {
                 val default = stream.disposition.default?.toInt() == 1
                 val forced = stream.disposition.forced?.toInt() == 1
 
-                requireNotNull(sampleRate)
-                requireNotNull(channels)
-
                 sharedDb {
                     AudioTrack.new {
                         this.media = media
                         this.index = index
                         this.codec = codec
-                        this.bitRate = when (bitRate) {
-                            null -> ((size * 8L).toDouble() / duration).toLong()
-                            else -> bitRate
-                        }
+                        this.bitRate = bitRate
                         this.sampleFormat = sampleFormat
                         this.sampleRate = sampleRate
                         this.channels = channels

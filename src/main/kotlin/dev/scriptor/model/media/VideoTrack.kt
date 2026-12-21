@@ -15,7 +15,7 @@ object VideoTrackTable : UuidTable("video_track") {
     val codec = text("codec_id")
     val width = integer("width")
     val height = integer("height")
-    val bitRate = long("bit_rate")
+    val bitRate = long("bit_rate").nullable()
     val frameRate = double("frame_rate")
     val profile = text("profile").nullable()
     val level = integer("level").nullable()

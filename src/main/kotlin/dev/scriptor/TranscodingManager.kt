@@ -92,13 +92,13 @@ class TranscodingManager(
         val videoBitrate = media.video.sumOf { track ->
             variants[track.index].orEmpty().sumOf { variant ->
                 when (variant) {
-                    is OriginalVariant -> track.bitRate
+                    is OriginalVariant -> track.bitRate ?: OriginalVariant.BITRATE
                     is ScaleVariant -> variant.bitrate
                 }
             }
         }
 
-        val audioBitrate = media.audio.sumOf(AudioTrack::bitRate)
+        val audioBitrate = media.audio.sumOf { it.bitRate ?: 640_000L }
 
         val totalBitrate = videoBitrate + audioBitrate
 
@@ -211,7 +211,7 @@ class TranscodingManager(
                     "original",
                     sourceWidth,
                     sourceHeight,
-                    item.bitRate,
+                    item.bitRate ?: OriginalVariant.BITRATE,
                     Profile.ARCHIVAL,
                 )
             else
@@ -303,7 +303,9 @@ class TranscodingManager(
             }
 
             else -> {
-                val backend = DeviceBackend.find(deviceName!!)
+                requireNotNull(deviceName)
+
+                val backend = DeviceBackend.find(deviceName)
                     ?: error("device '$deviceName' not implemented")
 
                 val scale = backend.scale

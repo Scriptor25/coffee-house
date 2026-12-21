@@ -127,7 +127,7 @@ class VideoQuery(
     fun transcode(
         name: String = "original",
         profile: Profile = Profile.ARCHIVAL,
-        bitrate: Long = metadata.bitRate,
+        bitrate: Long = metadata.bitRate ?: OriginalVariant.BITRATE,
     ) {
         outputs += VideoOutput(
             name,
@@ -198,7 +198,7 @@ class AudioQuery(
         output = AudioOutput(
             name,
             source,
-            AudioEncoding.Transcode(profile, metadata.channels),
+            AudioEncoding.Transcode(profile, metadata.channels ?: error("track channels is null")),
             metadata.language,
             metadata.title,
             metadata.default,
