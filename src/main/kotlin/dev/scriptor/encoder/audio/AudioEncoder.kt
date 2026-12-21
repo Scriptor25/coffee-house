@@ -3,12 +3,12 @@ package dev.scriptor.encoder.audio
 import dev.scriptor.Profile
 import dev.scriptor.encoder.Encoder
 import dev.scriptor.model.ffmpeg.CodecId
-import dev.scriptor.model.ffmpeg.ImplementationId
+import dev.scriptor.model.ffmpeg.ImplementationName
 
 sealed interface AudioEncoder : Encoder {
 
     companion object {
-        fun find(id: ImplementationId): AudioEncoder? = when (id) {
+        fun find(id: ImplementationName): AudioEncoder? = when (id) {
             Aac.id -> Aac
             Opus.id -> Opus
             Mp3.id -> Mp3
@@ -27,7 +27,7 @@ sealed interface AudioEncoder : Encoder {
 
     data object Null : AudioEncoder {
 
-        override val id = ImplementationId("null")
+        override val id = ImplementationName("null")
         override val codec = CodecId("null")
 
         override fun invoke(
@@ -38,7 +38,7 @@ sealed interface AudioEncoder : Encoder {
     }
 
     data class Generic(
-        override val id: ImplementationId,
+        override val id: ImplementationName,
         override val codec: CodecId,
     ) : AudioEncoder {
 
@@ -51,7 +51,7 @@ sealed interface AudioEncoder : Encoder {
 
     data object Aac : AudioEncoder {
 
-        override val id = ImplementationId("aac")
+        override val id = ImplementationName("aac")
         override val codec = CodecId("aac")
 
         override fun invoke(
@@ -73,7 +73,7 @@ sealed interface AudioEncoder : Encoder {
 
     data object Opus : AudioEncoder {
 
-        override val id = ImplementationId("libopus")
+        override val id = ImplementationName("libopus")
         override val codec = CodecId("opus")
 
         override fun invoke(
@@ -85,7 +85,7 @@ sealed interface AudioEncoder : Encoder {
 
     data object Mp3 : AudioEncoder {
 
-        override val id = ImplementationId("libmp3lame")
+        override val id = ImplementationName("libmp3lame")
         override val codec = CodecId("mp3")
 
         override fun invoke(
@@ -97,7 +97,7 @@ sealed interface AudioEncoder : Encoder {
 
     data object Vorbis : AudioEncoder {
 
-        override val id = ImplementationId("libvorbis")
+        override val id = ImplementationName("libvorbis")
         override val codec = CodecId("vorbis")
 
         override fun invoke(
@@ -109,7 +109,7 @@ sealed interface AudioEncoder : Encoder {
 
     data object Flac : AudioEncoder {
 
-        override val id = ImplementationId("flac")
+        override val id = ImplementationName("flac")
         override val codec = CodecId("flac")
 
         override fun invoke(

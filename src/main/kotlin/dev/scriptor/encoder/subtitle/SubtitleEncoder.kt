@@ -2,12 +2,12 @@ package dev.scriptor.encoder.subtitle
 
 import dev.scriptor.encoder.Encoder
 import dev.scriptor.model.ffmpeg.CodecId
-import dev.scriptor.model.ffmpeg.ImplementationId
+import dev.scriptor.model.ffmpeg.ImplementationName
 
 sealed interface SubtitleEncoder : Encoder {
 
     companion object {
-        fun find(id: ImplementationId): SubtitleEncoder? = when (id) {
+        fun find(id: ImplementationName): SubtitleEncoder? = when (id) {
             WebVtt.id -> WebVtt
 
             else -> null
@@ -18,14 +18,14 @@ sealed interface SubtitleEncoder : Encoder {
 
     data object Null : SubtitleEncoder {
 
-        override val id = ImplementationId("null")
+        override val id = ImplementationName("null")
         override val codec = CodecId("null")
 
         override fun invoke(source: Int): List<String> = error("null")
     }
 
     data class Generic(
-        override val id: ImplementationId,
+        override val id: ImplementationName,
         override val codec: CodecId,
     ) : SubtitleEncoder {
 
@@ -34,7 +34,7 @@ sealed interface SubtitleEncoder : Encoder {
 
     data object WebVtt : SubtitleEncoder {
 
-        override val id = ImplementationId("webvtt")
+        override val id = ImplementationName("webvtt")
         override val codec = CodecId("webvtt")
 
         override fun invoke(source: Int): List<String> = emptyList()

@@ -2,12 +2,12 @@ package dev.scriptor.encoder.video
 
 import dev.scriptor.Profile
 import dev.scriptor.model.ffmpeg.CodecId
-import dev.scriptor.model.ffmpeg.ImplementationId
+import dev.scriptor.model.ffmpeg.ImplementationName
 
 sealed interface IntelVideoEncoder : VideoEncoder {
 
     companion object {
-        fun find(id: ImplementationId): IntelVideoEncoder? = when (id) {
+        fun find(id: ImplementationName): IntelVideoEncoder? = when (id) {
             AV1.id -> AV1
             VP9.id -> VP9
             H264.id -> H264
@@ -19,7 +19,7 @@ sealed interface IntelVideoEncoder : VideoEncoder {
 
     data object AV1 : IntelVideoEncoder {
 
-        override val id = ImplementationId("av1_qsv")
+        override val id = ImplementationName("av1_qsv")
         override val codec = CodecId("av1")
 
         override fun invoke(
@@ -44,7 +44,7 @@ sealed interface IntelVideoEncoder : VideoEncoder {
 
     data object VP9 : IntelVideoEncoder {
 
-        override val id = ImplementationId("vp9_qsv")
+        override val id = ImplementationName("vp9_qsv")
         override val codec = CodecId("vp9")
 
         override fun invoke(
@@ -69,7 +69,7 @@ sealed interface IntelVideoEncoder : VideoEncoder {
 
     data object H264 : IntelVideoEncoder {
 
-        override val id = ImplementationId("h264_qsv")
+        override val id = ImplementationName("h264_qsv")
         override val codec = CodecId("h264")
 
         override fun invoke(
@@ -94,7 +94,7 @@ sealed interface IntelVideoEncoder : VideoEncoder {
 
     data object HEVC : IntelVideoEncoder {
 
-        override val id = ImplementationId("hevc_qsv")
+        override val id = ImplementationName("hevc_qsv")
         override val codec = CodecId("hevc")
 
         override fun invoke(

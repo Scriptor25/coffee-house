@@ -2,12 +2,12 @@ package dev.scriptor.encoder.video
 
 import dev.scriptor.Profile
 import dev.scriptor.model.ffmpeg.CodecId
-import dev.scriptor.model.ffmpeg.ImplementationId
+import dev.scriptor.model.ffmpeg.ImplementationName
 
 sealed interface AmdVideoEncoder : VideoEncoder {
 
     companion object {
-        fun find(id: ImplementationId): AmdVideoEncoder? = when (id) {
+        fun find(id: ImplementationName): AmdVideoEncoder? = when (id) {
             AV1.id -> AV1
             H264.id -> H264
             HEVC.id -> HEVC
@@ -32,7 +32,7 @@ sealed interface AmdVideoEncoder : VideoEncoder {
 
     data object AV1 : AmdVideoEncoder {
 
-        override val id = ImplementationId("av1_amf")
+        override val id = ImplementationName("av1_amf")
         override val codec = CodecId("av1")
 
         override fun quality(profile: Profile): String = when (profile) {
@@ -46,7 +46,7 @@ sealed interface AmdVideoEncoder : VideoEncoder {
 
     data object H264 : AmdVideoEncoder {
 
-        override val id = ImplementationId("h264_amf")
+        override val id = ImplementationName("h264_amf")
         override val codec = CodecId("h264")
 
         override fun quality(profile: Profile): String = when (profile) {
@@ -60,7 +60,7 @@ sealed interface AmdVideoEncoder : VideoEncoder {
 
     data object HEVC : AmdVideoEncoder {
 
-        override val id = ImplementationId("hevc_amf")
+        override val id = ImplementationName("hevc_amf")
         override val codec = CodecId("hevc")
 
         override fun quality(profile: Profile): String = when (profile) {

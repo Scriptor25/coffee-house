@@ -3,12 +3,12 @@ package dev.scriptor.encoder.video
 import dev.scriptor.Profile
 import dev.scriptor.encoder.Encoder
 import dev.scriptor.model.ffmpeg.CodecId
-import dev.scriptor.model.ffmpeg.ImplementationId
+import dev.scriptor.model.ffmpeg.ImplementationName
 
 sealed interface VideoEncoder : Encoder {
 
     companion object {
-        fun find(id: ImplementationId): VideoEncoder? = when (id) {
+        fun find(id: ImplementationName): VideoEncoder? = when (id) {
             AV1.id -> AV1
             VP8.id -> VP8
             VP9.id -> VP9
@@ -31,7 +31,7 @@ sealed interface VideoEncoder : Encoder {
 
     data object Null : VideoEncoder {
 
-        override val id = ImplementationId("null")
+        override val id = ImplementationName("null")
         override val codec = CodecId("null")
 
         override fun invoke(
@@ -42,7 +42,7 @@ sealed interface VideoEncoder : Encoder {
     }
 
     data class Generic(
-        override val id: ImplementationId,
+        override val id: ImplementationName,
         override val codec: CodecId,
     ) : VideoEncoder {
 
@@ -58,7 +58,7 @@ sealed interface VideoEncoder : Encoder {
 
     data object AV1 : VideoEncoder {
 
-        override val id = ImplementationId("libsvtav1")
+        override val id = ImplementationName("libsvtav1")
         override val codec = CodecId("av1")
 
         override fun invoke(
@@ -91,7 +91,7 @@ sealed interface VideoEncoder : Encoder {
 
     data object VP8 : VideoEncoder {
 
-        override val id = ImplementationId("libvpx-vp8")
+        override val id = ImplementationName("libvpx-vp8")
         override val codec = CodecId("vp8")
 
         override fun invoke(
@@ -125,7 +125,7 @@ sealed interface VideoEncoder : Encoder {
 
     data object VP9 : VideoEncoder {
 
-        override val id = ImplementationId("libvpx-vp9")
+        override val id = ImplementationName("libvpx-vp9")
         override val codec = CodecId("vp9")
 
         override fun invoke(
@@ -159,7 +159,7 @@ sealed interface VideoEncoder : Encoder {
 
     data object H264 : VideoEncoder {
 
-        override val id = ImplementationId("libx264")
+        override val id = ImplementationName("libx264")
         override val codec = CodecId("h264")
 
         override fun invoke(
@@ -193,7 +193,7 @@ sealed interface VideoEncoder : Encoder {
 
     data object HEVC : VideoEncoder {
 
-        override val id = ImplementationId("libx265")
+        override val id = ImplementationName("libx265")
         override val codec = CodecId("hevc")
 
         override fun invoke(

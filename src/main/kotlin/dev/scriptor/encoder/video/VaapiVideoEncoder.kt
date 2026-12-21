@@ -2,12 +2,12 @@ package dev.scriptor.encoder.video
 
 import dev.scriptor.Profile
 import dev.scriptor.model.ffmpeg.CodecId
-import dev.scriptor.model.ffmpeg.ImplementationId
+import dev.scriptor.model.ffmpeg.ImplementationName
 
 sealed interface VaapiVideoEncoder : VideoEncoder {
 
     companion object {
-        fun find(id: ImplementationId): VaapiVideoEncoder? = when (id) {
+        fun find(id: ImplementationName): VaapiVideoEncoder? = when (id) {
             AV1.id -> AV1
             VP8.id -> VP8
             VP9.id -> VP9
@@ -20,7 +20,7 @@ sealed interface VaapiVideoEncoder : VideoEncoder {
 
     data object AV1 : VaapiVideoEncoder {
 
-        override val id = ImplementationId("av1_vaapi")
+        override val id = ImplementationName("av1_vaapi")
         override val codec = CodecId("av1")
 
         override fun invoke(
@@ -45,7 +45,7 @@ sealed interface VaapiVideoEncoder : VideoEncoder {
 
     data object VP8 : VaapiVideoEncoder {
 
-        override val id = ImplementationId("vp8_vaapi")
+        override val id = ImplementationName("vp8_vaapi")
         override val codec = CodecId("vp8")
 
         override fun invoke(
@@ -70,7 +70,7 @@ sealed interface VaapiVideoEncoder : VideoEncoder {
 
     data object VP9 : VaapiVideoEncoder {
 
-        override val id = ImplementationId("vp9_vaapi")
+        override val id = ImplementationName("vp9_vaapi")
         override val codec = CodecId("vp9")
 
         override fun invoke(
@@ -95,7 +95,7 @@ sealed interface VaapiVideoEncoder : VideoEncoder {
 
     data object H264 : VaapiVideoEncoder {
 
-        override val id = ImplementationId("h264_vaapi")
+        override val id = ImplementationName("h264_vaapi")
         override val codec = CodecId("h264")
 
         override fun invoke(
@@ -120,7 +120,7 @@ sealed interface VaapiVideoEncoder : VideoEncoder {
 
     data object HEVC : VaapiVideoEncoder {
 
-        override val id = ImplementationId("hevc_vaapi")
+        override val id = ImplementationName("hevc_vaapi")
         override val codec = CodecId("hevc")
 
         override fun invoke(

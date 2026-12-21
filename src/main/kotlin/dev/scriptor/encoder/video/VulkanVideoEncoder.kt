@@ -2,12 +2,12 @@ package dev.scriptor.encoder.video
 
 import dev.scriptor.Profile
 import dev.scriptor.model.ffmpeg.CodecId
-import dev.scriptor.model.ffmpeg.ImplementationId
+import dev.scriptor.model.ffmpeg.ImplementationName
 
 sealed interface VulkanVideoEncoder : VideoEncoder {
 
     companion object {
-        fun find(id: ImplementationId): VulkanVideoEncoder? = when (id) {
+        fun find(id: ImplementationName): VulkanVideoEncoder? = when (id) {
             AV1.id -> AV1
             H264.id -> H264
             HEVC.id -> HEVC
@@ -18,7 +18,7 @@ sealed interface VulkanVideoEncoder : VideoEncoder {
 
     data object AV1 : VulkanVideoEncoder {
 
-        override val id = ImplementationId("av1_vulkan")
+        override val id = ImplementationName("av1_vulkan")
         override val codec = CodecId("av1")
 
         override fun invoke(
@@ -43,7 +43,7 @@ sealed interface VulkanVideoEncoder : VideoEncoder {
 
     data object H264 : VulkanVideoEncoder {
 
-        override val id = ImplementationId("h264_vulkan")
+        override val id = ImplementationName("h264_vulkan")
         override val codec = CodecId("h264")
 
         override fun invoke(
@@ -68,7 +68,7 @@ sealed interface VulkanVideoEncoder : VideoEncoder {
 
     data object HEVC : VulkanVideoEncoder {
 
-        override val id = ImplementationId("hevc_vulkan")
+        override val id = ImplementationName("hevc_vulkan")
         override val codec = CodecId("hevc")
 
         override fun invoke(

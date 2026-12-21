@@ -249,32 +249,32 @@ class TranscodingManager(
         val decoders = Capabilities.getDecoders(input, device)
         val encoders = Capabilities.getEncoders(output, device)
 
-        val decoderId = decoders
+        val decoderName = decoders
             .toSortedSet(Capabilities::compare)
             .firstOrNull()
-            ?.id?.value
-        val encoderId = encoders
+            ?.name
+        val encoderName = encoders
             .toSortedSet(Capabilities::compare)
             .firstOrNull()
-            ?.id?.value
+            ?.name
 
-        val videoDecoder = when (decoderId) {
+        val videoDecoder = when (decoderName) {
             null -> VideoDecoder.Null
-            else -> when (val x = VideoDecoder.find(decoderId)) {
+            else -> when (val x = VideoDecoder.find(decoderName)) {
                 null -> {
-                    log.warning("decoder '$decoderId' not implemented")
-                    VideoDecoder.Generic(decoderId, input.id.value, device?.id?.value)
+                    log.warning("decoder '$decoderName' not implemented")
+                    VideoDecoder.Generic(decoderName, input.id.value, device?.id?.value)
                 }
 
                 else -> x
             }
         }
-        val videoEncoder = when (encoderId) {
+        val videoEncoder = when (encoderName) {
             null -> VideoEncoder.Null
-            else -> when (val x = VideoEncoder.find(encoderId)) {
+            else -> when (val x = VideoEncoder.find(encoderName)) {
                 null -> {
-                    log.warning("encoder '$encoderId' not implemented")
-                    VideoEncoder.Generic(encoderId, output.id.value)
+                    log.warning("encoder '$encoderName' not implemented")
+                    VideoEncoder.Generic(encoderName, output.id.value)
                 }
 
                 else -> x
@@ -321,32 +321,32 @@ class TranscodingManager(
         val decoders = Capabilities.getDecoders(input, device)
         val encoders = Capabilities.getEncoders(output, device)
 
-        val decoderId = decoders
+        val decoderName = decoders
             .toSortedSet(Capabilities::compare)
             .firstOrNull()
-            ?.id?.value
-        val encoderId = encoders
+            ?.name
+        val encoderName = encoders
             .toSortedSet(Capabilities::compare)
             .firstOrNull()
-            ?.id?.value
+            ?.name
 
-        val audioDecoder = when (decoderId) {
+        val audioDecoder = when (decoderName) {
             null -> AudioDecoder.Null
-            else -> when (val x = AudioDecoder.find(decoderId)) {
+            else -> when (val x = AudioDecoder.find(decoderName)) {
                 null -> {
-                    log.warning("decoder '$decoderId' not implemented")
-                    AudioDecoder.Generic(decoderId, input.id.value)
+                    log.warning("decoder '$decoderName' not implemented")
+                    AudioDecoder.Generic(decoderName, input.id.value)
                 }
 
                 else -> x
             }
         }
-        val audioEncoder = when (encoderId) {
+        val audioEncoder = when (encoderName) {
             null -> AudioEncoder.Null
-            else -> when (val x = AudioEncoder.find(encoderId)) {
+            else -> when (val x = AudioEncoder.find(encoderName)) {
                 null -> {
-                    log.warning("encoder '$encoderId' not implemented")
-                    AudioEncoder.Generic(encoderId, output.id.value)
+                    log.warning("encoder '$encoderName' not implemented")
+                    AudioEncoder.Generic(encoderName, output.id.value)
                 }
 
                 else -> x
@@ -365,32 +365,32 @@ class TranscodingManager(
         val decoders = Capabilities.getDecoders(input, device)
         val encoders = Capabilities.getEncoders(output, device)
 
-        val decoderId = decoders
+        val decoderName = decoders
             .toSortedSet(Capabilities::compare)
             .firstOrNull()
-            ?.id?.value
-        val encoderId = encoders
+            ?.name
+        val encoderName = encoders
             .toSortedSet(Capabilities::compare)
             .firstOrNull()
-            ?.id?.value
+            ?.name
 
-        val subtitleDecoder = when (decoderId) {
+        val subtitleDecoder = when (decoderName) {
             null -> SubtitleDecoder.Null
-            else -> when (val x = SubtitleDecoder.find(decoderId)) {
+            else -> when (val x = SubtitleDecoder.find(decoderName)) {
                 null -> {
-                    log.warning("decoder '$decoderId' not implemented")
-                    SubtitleDecoder.Generic(decoderId, input.id.value)
+                    log.warning("decoder '$decoderName' not implemented")
+                    SubtitleDecoder.Generic(decoderName, input.id.value)
                 }
 
                 else -> x
             }
         }
-        val subtitleEncoder = when (encoderId) {
+        val subtitleEncoder = when (encoderName) {
             null -> SubtitleEncoder.Null
-            else -> when (val x = SubtitleEncoder.find(encoderId)) {
+            else -> when (val x = SubtitleEncoder.find(encoderName)) {
                 null -> {
-                    log.warning("encoder '$encoderId' not implemented")
-                    SubtitleEncoder.Generic(encoderId, output.id.value)
+                    log.warning("encoder '$encoderName' not implemented")
+                    SubtitleEncoder.Generic(encoderName, output.id.value)
                 }
 
                 else -> x
