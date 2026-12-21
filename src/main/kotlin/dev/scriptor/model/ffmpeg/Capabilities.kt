@@ -196,10 +196,7 @@ data object Capabilities {
     fun selectDecoder(track: AudioTrack, codec: Codec, device: Device?): Implementation? {
         val decoders = getDecoders(codec, device)
 
-        return decoders.minWithOrNull(
-            compareBy<Implementation> { requirementPenalty(track, it) }
-                .thenBy(::implementationPenalty)
-        )
+        return decoders.minWithOrNull(compareBy(::implementationPenalty))
     }
 
     fun selectEncoder(track: AudioTrack, codec: Codec, device: Device?): Implementation? {
