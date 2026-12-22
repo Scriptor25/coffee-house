@@ -48,9 +48,7 @@ data class CachedTranscodingTask(
             }
         }
 
-        if (path.exists())
-            return path
-        return null
+        return path.takeIf(Path::exists)
     }
 }
 
@@ -119,7 +117,7 @@ data class NewTranscodingTask(
             }
         }
 
-        return path.takeIf { it.exists() }
+        return path.takeIf(Path::exists)
     }
 
     context(log: Logger)
