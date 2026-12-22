@@ -645,6 +645,7 @@ class TranscodingManager(
             videoPipelines,
             audioPipelines,
             subtitlePipelines,
+            requirements.hlsStrategy,
             { reserve(media, estimatedSize) },
             { success -> free(media, path, success) },
         )

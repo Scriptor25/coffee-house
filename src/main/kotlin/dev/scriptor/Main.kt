@@ -140,6 +140,7 @@ fun main() {
     val targetSubtitleCodec = env["TARGET_SUBTITLE_CODEC"]?.lowercase() ?: "webvtt"
 
     val forceSoftwareDecode = env["FORCE_SOFTWARE_DECODE"]?.split(",").orEmpty().toSet()
+    val hlsStrategy = env["HLS_STRATEGY"]?.let { HlsStrategy.valueOf(it.uppercase()) } ?: HlsStrategy.PARTIAL
 
     val ffmpeg = env["FFMPEG"] ?: "ffmpeg"
     val ffprobe = env["FFPROBE"] ?: "ffprobe"
@@ -286,6 +287,7 @@ fun main() {
             CodecId(targetAudioCodec),
             CodecId(targetSubtitleCodec),
             forceSoftwareDecode,
+            hlsStrategy,
         ),
     )
     provider.set(transcoding)

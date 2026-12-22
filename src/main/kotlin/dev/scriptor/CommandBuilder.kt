@@ -18,6 +18,7 @@ class CommandBuilder(
     val videoPipelines: Map<Int, VideoPipeline>,
     val audioPipelines: Map<Int, AudioPipeline>,
     val subtitlePipelines: Map<Int, SubtitlePipeline>,
+    val hlsStrategy: HlsStrategy,
 ) {
     fun build(): List<String> = buildList {
         this += listOf(
@@ -154,7 +155,16 @@ class CommandBuilder(
         val source = output.source
         val videoPipeline = videoPipelines[source]
             ?: error("missing video pipeline for track $source")
-        return output.encoding(index, videoPipeline.encode.encoder)
+
+        val extra = when (hlsStrategy) {
+            HlsStrategy.VIRTUAL_KEYFRAMES -> listOf(
+                "-force_key_frames:$index", "expr:gte(t,n_forced*6)",
+            )
+
+            else -> emptyList()
+        }
+
+        return output.encoding(index, videoPipeline.encode.encoder) + extra
     }
 
     private fun buildAudioEncode(index: Int, output: AudioOutput): List<String> {
@@ -214,6 +224,12 @@ class CommandBuilder(
     private fun buildMuxer(): List<String> {
         val variantMap = buildVariantMap()
 
+        val flags = when (hlsStrategy) {
+            HlsStrategy.PARTIAL -> "independent_segments+temp_file"
+            HlsStrategy.VIRTUAL -> "split_by_time+temp_file"
+            HlsStrategy.VIRTUAL_KEYFRAMES -> "independent_segments+temp_file"
+        }
+
         return listOf(
             "-f", "hls",
             "-var_stream_map", variantMap,
@@ -222,7 +238,7 @@ class CommandBuilder(
             "-start_at_zero",
             "-hls_time", "6",
             "-hls_list_size", "0",
-            "-hls_flags", "independent_segments+temp_file",
+            "-hls_flags", flags,
             "-hls_segment_type", "fmp4",
             "-hls_segment_filename", (cache / "%v" / "segment%d.mp4").absolutePathString(),
             (cache / "%v" / "index.m3u8").absolutePathString(),

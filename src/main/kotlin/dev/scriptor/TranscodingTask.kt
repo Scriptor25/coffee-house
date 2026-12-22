@@ -63,6 +63,7 @@ data class NewTranscodingTask(
     val videoPipelines: Map<Int, VideoPipeline>,
     val audioPipelines: Map<Int, AudioPipeline>,
     val subtitlePipelines: Map<Int, SubtitlePipeline>,
+    val hlsStrategy: HlsStrategy,
     val reserve: () -> Boolean,
     val free: (Boolean) -> Unit,
 ) : TranscodingTask {
@@ -253,6 +254,7 @@ data class NewTranscodingTask(
                 videoPipelines,
                 audioPipelines,
                 subtitlePipelines,
+                hlsStrategy,
             ).build()
         }
 
