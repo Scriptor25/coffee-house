@@ -13,6 +13,7 @@ import dev.scriptor.pipeline.SubtitlePipeline
 import dev.scriptor.pipeline.VideoPipeline
 import org.jetbrains.exposed.v1.core.eq
 import java.nio.file.Path
+import java.util.*
 import java.util.logging.Logger
 import kotlin.io.path.*
 import kotlin.math.absoluteValue
@@ -23,6 +24,7 @@ sealed interface TranscodingTask {
 
     val media: Media
     val path: Path
+    val strategy: HlsStrategy
 
     context(_: Logger)
     fun master(): HlsPlaylist? {
@@ -42,6 +44,9 @@ sealed interface TranscodingTask {
         val playlist = indexPath
             .readText()
             .let(HlsPlaylist::deserialize)
+
+        if (strategy == HlsStrategy.PARTIAL)
+            return playlist
 
         val extM3U = playlist.find(HlsPlaylistEntry.EXT_M3U)
             ?: HlsPlaylistEntry(
@@ -94,7 +99,7 @@ sealed interface TranscodingTask {
                         this += HlsPlaylistEntry(
                             name = HlsPlaylistEntry.EXT_INF,
                             attributes = listOf(
-                                null to "%.6f".format(duration),
+                                null to "%.6f".format(Locale.ROOT, duration),
                                 null to null,
                             ),
                             value = "segment${extInfCurrent.size + index}.mp4"
@@ -134,6 +139,7 @@ sealed interface TranscodingTask {
 data class CachedTranscodingTask(
     override val media: Media,
     override val path: Path,
+    override val strategy: HlsStrategy,
 ) : TranscodingTask {
 
     context(log: Logger)
@@ -151,6 +157,7 @@ data class CachedTranscodingTask(
 data class NewTranscodingTask(
     override val media: Media,
     override val path: Path,
+    override val strategy: HlsStrategy,
     val group: ThreadGroup,
     val variants: Map<Int, List<Variant>>,
     val ffmpeg: String,
@@ -159,7 +166,6 @@ data class NewTranscodingTask(
     val videoPipelines: Map<Int, VideoPipeline>,
     val audioPipelines: Map<Int, AudioPipeline>,
     val subtitlePipelines: Map<Int, SubtitlePipeline>,
-    val strategy: HlsStrategy,
     val reserve: () -> Boolean,
     val free: (Boolean) -> Unit,
 ) : TranscodingTask {

@@ -637,6 +637,7 @@ class TranscodingManager(
         return NewTranscodingTask(
             media,
             path,
+            requirements.hlsStrategy,
             group,
             variants,
             ffmpeg,
@@ -645,7 +646,6 @@ class TranscodingManager(
             videoPipelines,
             audioPipelines,
             subtitlePipelines,
-            requirements.hlsStrategy,
             { reserve(media, estimatedSize) },
             { success -> free(media, path, success) },
         )
@@ -670,15 +670,27 @@ class TranscodingManager(
         return when (val task = tasks[key]) {
             null -> tasks.computeIfAbsent(key) {
                 when (entry.state) {
-                    TranscodingState.FINISHED -> CachedTranscodingTask(media, entry.path)
-                    TranscodingState.CREATED -> createNewTranscodingTask(media, entry.path)
+                    TranscodingState.FINISHED -> CachedTranscodingTask(
+                        media,
+                        entry.path,
+                        requirements.hlsStrategy,
+                    )
+
+                    TranscodingState.CREATED -> createNewTranscodingTask(
+                        media,
+                        entry.path,
+                    )
+
                     else -> {
                         localDb {
                             entry.state = TranscodingState.CREATED
                             entry.access = now
                         }
 
-                        createNewTranscodingTask(media, entry.path)
+                        createNewTranscodingTask(
+                            media,
+                            entry.path,
+                        )
                     }
                 }
             }
