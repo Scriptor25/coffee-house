@@ -40,7 +40,15 @@ class CommandBuilder(
     private fun buildDevices(): List<String> {
         val devices: Set<Device> =
             buildSet {
-                this += videoPipelines.values.flatMap { it.devices }
+                val normalVideoSources = outputs
+                    .filterIsInstance<VideoOutput>()
+                    .filterNot(VideoOutput::attachedPic)
+                    .map(VideoOutput::source)
+                    .toSet()
+                val normalVideoPipelines = videoPipelines
+                    .filterKeys { it in normalVideoSources }
+
+                this += normalVideoPipelines.values.flatMap { it.devices }
                 this += audioPipelines.values.flatMap { it.devices }
                 this += subtitlePipelines.values.flatMap { it.devices }
             }
@@ -55,100 +63,171 @@ class CommandBuilder(
         }
     }
 
-    private fun buildDecode(): List<String> {
-        return when {
-            enable -> buildList {
-                val video = outputs.filterIsInstance<VideoOutput>()
-                val videoSources = video.map(VideoOutput::source).distinct()
-                for (source in videoSources) {
-                    val videoPipeline = videoPipelines.getValue(source)
-                    this += VideoDecoding(source, videoPipeline.decode.decoder)
-                }
+    private fun buildDecode(): List<String> = when {
+        enable -> buildList {
+            val videoSources = outputs
+                .filterIsInstance<VideoOutput>()
+                .filterNot(VideoOutput::attachedPic)
+                .map(VideoOutput::source)
+                .distinct()
 
-                val audio = outputs.filterIsInstance<AudioOutput>()
-                val audioSources = audio.map(AudioOutput::source).distinct()
-                for (source in audioSources) {
-                    val audioPipeline = audioPipelines.getValue(source)
-                    this += AudioDecoding(source, audioPipeline.decode.decoder)
-                }
-
-                val subtitles = outputs.filterIsInstance<SubtitleOutput>()
-                val subtitleSources = subtitles.map(SubtitleOutput::source).distinct()
-                for (source in subtitleSources) {
-                    val subtitlePipeline = subtitlePipelines.getValue(source)
-                    this += SubtitleDecoding(source, subtitlePipeline.decode.decoder)
-                }
+            for (source in videoSources) {
+                val videoPipeline = videoPipelines.getValue(source)
+                this += VideoDecoding(source, videoPipeline.decode.decoder)
             }
 
-            else -> emptyList()
+            val audioSources = outputs
+                .filterIsInstance<AudioOutput>()
+                .map(AudioOutput::source)
+                .distinct()
+
+            for (source in audioSources) {
+                val audioPipeline = audioPipelines.getValue(source)
+                this += AudioDecoding(source, audioPipeline.decode.decoder)
+            }
+
+            val subtitleSources = outputs
+                .filterIsInstance<SubtitleOutput>()
+                .map(SubtitleOutput::source)
+                .distinct()
+
+            for (source in subtitleSources) {
+                val subtitlePipeline = subtitlePipelines.getValue(source)
+                this += SubtitleDecoding(source, subtitlePipeline.decode.decoder)
+            }
         }
+
+        else -> emptyList()
     }
 
     private fun buildFilter(): List<String> {
         val video = outputs.filterIsInstance<VideoOutput>()
+        val filters = mutableListOf<String>()
 
-        if (!enable || video.isEmpty()) {
-            return emptyList()
+        if (video.isEmpty()) {
+            filters += "color=c=black:s=640x360:r=25,format=yuv420p[black]"
         }
 
-        val sources = video.map(VideoOutput::source).distinct()
-        val counts = sources.associateWith { source -> video.filter { it.source == source }.size }
+        for ((index, output) in video.withIndex()) {
+            if (!output.attachedPic)
+                continue
 
-        val filter = buildString {
+            filters += buildString {
+                append("[0:${output.source}]")
+                append("loop=loop=-1:size=1:start=0")
+                append(",fps=25")
+                append(",scale=${output.width}:${output.height}")
+                append(",setsar=1")
+                append(",format=yuv420p")
+                append("[s$index]")
+            }
+        }
+
+        if (enable) {
+            val normalVideo = video.withIndex()
+                .filterNot { it.value.attachedPic }
+
+            val sources = normalVideo
+                .map { it.value.source }
+                .distinct()
+
             for (source in sources) {
+                val sourceOutputs = normalVideo
+                    .filter { it.value.source == source }
+
                 val videoPipeline = videoPipelines.getValue(source)
 
-                val count = counts.getValue(source)
+                filters += buildString {
+                    append("[0:$source]")
+                    append(videoPipeline.split(sourceOutputs.size).joinToString(","))
 
-                append("[0:$source]")
-                append(videoPipeline.split(count).joinToString(","))
-
-                for (index in video.indices) {
-                    append("[v$index]")
-                }
-
-                for ((index, output) in video.withIndex()) {
-                    val transform = when {
-                        output.scaled -> videoPipeline.scaleEncode(output.width, output.height)
-                        else -> videoPipeline.encode()
+                    for ((index, _) in sourceOutputs) {
+                        append("[v$index]")
                     }
 
-                    append(";")
-                    append("[v$index]")
-                    append(transform.ifEmpty { listOf("null") }.joinToString(","))
-                    append("[s$index]")
+                    for ((index, output) in sourceOutputs) {
+                        val transform = when {
+                            output.scaled -> videoPipeline.scaleEncode(
+                                output.width,
+                                output.height,
+                            )
+
+                            else -> videoPipeline.encode()
+                        }
+
+                        append(";")
+                        append("[v$index]")
+                        append(transform.ifEmpty { listOf("null") }.joinToString(","))
+                        append("[s$index]")
+                    }
                 }
             }
         }
 
-        return listOf("-filter_complex", filter)
-    }
-
-    private fun buildStreamMap(): List<String> {
-        var filtered = 0
-
-        return outputs.flatMap {
-            when (it) {
-                is VideoOutput -> listOf("-map", if (enable) "[s${filtered++}]" else "0:${it.source}")
-                is AudioOutput -> listOf("-map", "0:${it.source}")
-                is SubtitleOutput -> listOf("-map", "0:${it.source}")
-            }
+        return when {
+            filters.isEmpty() -> emptyList()
+            else -> listOf("-filter_complex", filters.joinToString(";"))
         }
     }
 
-    private fun buildEncode(): List<String> {
-        return outputs.flatMapIndexed { index, output ->
-            when (output) {
-                is VideoOutput -> buildVideoEncode(index, output)
+    private fun buildStreamMap(): List<String> = buildList {
+        var filtered = 0
+
+        for (output in outputs) {
+            this += when (output) {
+                is VideoOutput -> listOf(
+                    "-map", when {
+                        enable or output.attachedPic -> "[s${filtered++}]"
+                        else -> "0:${output.source}"
+                    }
+                )
+
+                is AudioOutput -> listOf("-map", "0:${output.source}")
+                is SubtitleOutput -> listOf("-map", "0:${output.source}")
+            }
+        }
+
+        if (outputs.none { it is VideoOutput }) {
+            this += listOf("-map", "[black]")
+        }
+    }
+
+    private fun buildEncode(): List<String> = buildList {
+        var videoIndex = 0
+
+        for ((index, output) in outputs.withIndex()) {
+            this += when (output) {
+                is VideoOutput -> {
+                    val v = videoIndex++
+
+                    when {
+                        output.attachedPic -> buildSyntheticEncode(v)
+                        else -> buildVideoEncode(index, output)
+                    }
+                }
+
                 is AudioOutput -> buildAudioEncode(index, output)
                 is SubtitleOutput -> buildSubtitleEncode(index, output)
             }
         }
+
+        if (outputs.none { it is VideoOutput }) {
+            this += buildSyntheticEncode(videoIndex)
+        }
     }
 
+    private fun buildSyntheticEncode(index: Int): List<String> = listOf(
+        "-c:v:$index", "libx264",
+        "-preset:v:$index", "veryfast",
+        "-tune:v:$index", "stillimage",
+        "-pix_fmt:v:$index", "yuv420p",
+    )
+
     private fun buildVideoEncode(index: Int, output: VideoOutput): List<String> {
-        val source = output.source
-        val videoPipeline = videoPipelines.getValue(source)
+        if (output.attachedPic)
+            return buildSyntheticEncode(index)
+
+        val videoPipeline = videoPipelines.getValue(output.source)
 
         val extra = when (strategy) {
             HlsStrategy.PARTIAL, HlsStrategy.VIRTUAL -> emptyList()
@@ -159,14 +238,14 @@ class CommandBuilder(
     }
 
     private fun buildAudioEncode(index: Int, output: AudioOutput): List<String> {
-        val source = output.source
-        val audioPipeline = audioPipelines.getValue(source)
+        val audioPipeline = audioPipelines.getValue(output.source)
+
         return output.encoding(index, audioPipeline.encode.encoder)
     }
 
     private fun buildSubtitleEncode(index: Int, output: SubtitleOutput): List<String> {
-        val source = output.source
-        val subtitlePipeline = subtitlePipelines.getValue(source)
+        val subtitlePipeline = subtitlePipelines.getValue(output.source)
+
         return output.encoding(index, subtitlePipeline.encode.encoder)
     }
 
@@ -175,50 +254,68 @@ class CommandBuilder(
         var audio = 0
         var subtitle = 0
 
+        val hasVideo = outputs.any { it is VideoOutput }
         val hasAudio = outputs.any { it is AudioOutput }
         val hasSubtitles = outputs.any { it is SubtitleOutput }
 
-        val hasDefaultAudio = outputs.filterIsInstance<AudioOutput>().any { it.default }
+        val hasDefaultAudio = outputs
+            .filterIsInstance<AudioOutput>()
+            .any { it.default }
 
-        return outputs.joinToString(" ") {
-            val segments = when (it) {
-                is VideoOutput -> listOfNotNull(
+        return buildList {
+            if (!hasVideo) {
+                this += listOfNotNull(
                     "v:${video++}",
                     if (hasAudio) "agroup:audio" else null,
                     if (hasSubtitles) "sgroup:subtitles" else null,
-                    "name:${it.name}",
-                )
-
-                is AudioOutput -> listOfNotNull(
-                    "a:${audio++}",
-                    "agroup:audio",
-                    if (it.language != null) "language:${it.language}" else null,
-                    "name:${it.name}",
-                    "default:${if (it.default || (!hasDefaultAudio && audio == 1)) "yes" else "no"}",
-                )
-
-                is SubtitleOutput -> listOfNotNull(
-                    "s:${subtitle++}",
-                    "sgroup:subtitles",
-                    if (it.language != null) "language:${it.language}" else null,
-                    "name:${it.name}",
-                    "default:${if (it.default) "yes" else "no"}",
-                )
+                    "name:background",
+                ).joinToString(",")
             }
 
-            segments.joinToString(",")
-        }
+            for (output in outputs) {
+                val segments = when (output) {
+                    is VideoOutput -> listOfNotNull(
+                        "v:${video++}",
+                        if (hasAudio) "agroup:audio" else null,
+                        if (hasSubtitles) "sgroup:subtitles" else null,
+                        "name:${output.name}",
+                    )
+
+                    is AudioOutput -> listOfNotNull(
+                        "a:${audio++}",
+                        "agroup:audio",
+                        if (output.language != null) "language:${output.language}" else null,
+                        "name:${output.name}",
+                        "default:${if (output.default || (!hasDefaultAudio && audio == 1)) "yes" else "no"}",
+                    )
+
+                    is SubtitleOutput -> listOfNotNull(
+                        "s:${subtitle++}",
+                        "sgroup:subtitles",
+                        if (output.language != null) "language:${output.language}" else null,
+                        "name:${output.name}",
+                        "default:${if (output.default) "yes" else "no"}",
+                    )
+                }
+
+                this += segments.joinToString(",")
+            }
+        }.joinToString(" ")
     }
 
     private fun buildMuxer(): List<String> {
         val variantMap = buildVariantMap()
 
         val flags = when (strategy) {
-            HlsStrategy.PARTIAL, HlsStrategy.VIRTUAL_KEYFRAMES -> "independent_segments+temp_file"
-            HlsStrategy.VIRTUAL -> "split_by_time+temp_file"
+            HlsStrategy.PARTIAL, HlsStrategy.VIRTUAL_KEYFRAMES ->
+                "independent_segments+temp_file"
+
+            HlsStrategy.VIRTUAL ->
+                "split_by_time+temp_file"
         }
 
         return listOf(
+            "-shortest",
             "-f", "hls",
             "-var_stream_map", variantMap,
             "-master_pl_name", "master.m3u8",

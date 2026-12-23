@@ -299,9 +299,6 @@ class TranscodingManager(
             when {
                 requirements.enable -> {
                     for (video in media.video) {
-                        if (video.attachedPic)
-                            continue
-
                         video(video) {
                             for (variant in variants[video.index].orEmpty()) {
                                 when (variant) {
@@ -321,17 +318,17 @@ class TranscodingManager(
                         }
                     }
 
-                    for (track in media.audio) {
-                        audio(track) {
+                    for (audio in media.audio) {
+                        audio(audio) {
                             transcode()
                         }
                     }
 
-                    for (track in media.subtitles) {
-                        if (CodecId(track.codec) !in text)
+                    for (subtitle in media.subtitles) {
+                        if (CodecId(subtitle.codec) !in text)
                             continue
 
-                        subtitle(track) {
+                        subtitle(subtitle) {
                             transcode()
                         }
                     }
@@ -339,9 +336,6 @@ class TranscodingManager(
 
                 else -> {
                     for (video in media.video) {
-                        if (video.attachedPic)
-                            continue
-
                         video(video) {
                             for (variant in variants[video.index].orEmpty()) {
                                 when (variant) {
@@ -359,17 +353,17 @@ class TranscodingManager(
                         }
                     }
 
-                    for (track in media.audio) {
-                        audio(track) {
+                    for (audio in media.audio) {
+                        audio(audio) {
                             copy()
                         }
                     }
 
-                    for (track in media.subtitles) {
-                        if (CodecId(track.codec) !in text)
+                    for (subtitle in media.subtitles) {
+                        if (CodecId(subtitle.codec) !in text)
                             continue
 
-                        subtitle(track) {
+                        subtitle(subtitle) {
                             copy()
                         }
                     }

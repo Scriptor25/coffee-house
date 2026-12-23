@@ -13,6 +13,7 @@ sealed interface Output {
 data class VideoOutput(
     override val name: String,
     override val source: Int,
+    val attachedPic: Boolean,
     val encoding: VideoEncoding,
     val scaled: Boolean,
     val width: Int,
@@ -42,34 +43,23 @@ class OutputQuery(
 ) {
     private val outputs = mutableListOf<Output>()
 
-    fun video(source: Int, block: VideoQuery.() -> Unit) {
-        VideoQuery(
-            metadata.video.single { it.index == source },
-            source,
-        )
-            .apply(block)
-            .build()
-            .also(outputs::addAll)
+    fun video(index: Int, block: VideoQuery.() -> Unit) {
+        video(metadata.video.single { it.index == index }, block)
     }
 
     fun video(metadata: VideoTrack, block: VideoQuery.() -> Unit) {
         VideoQuery(
             metadata,
             metadata.index,
+            metadata.attachedPic,
         )
             .apply(block)
             .build()
             .also(outputs::addAll)
     }
 
-    fun audio(source: Int, block: AudioQuery.() -> Unit) {
-        AudioQuery(
-            metadata.audio.single { it.index == source },
-            source,
-        )
-            .apply(block)
-            .build()
-            .also(outputs::addAll)
+    fun audio(index: Int, block: AudioQuery.() -> Unit) {
+        audio(metadata.audio.single { it.index == index }, block)
     }
 
     fun audio(metadata: AudioTrack, block: AudioQuery.() -> Unit) {
@@ -82,14 +72,8 @@ class OutputQuery(
             .also(outputs::addAll)
     }
 
-    fun subtitle(source: Int, block: SubtitleQuery.() -> Unit) {
-        SubtitleQuery(
-            metadata.subtitles.single { it.index == source },
-            source,
-        )
-            .apply(block)
-            .build()
-            .also(outputs::addAll)
+    fun subtitle(index: Int, block: SubtitleQuery.() -> Unit) {
+        subtitle(metadata.subtitles.single { it.index == index }, block)
     }
 
     fun subtitle(metadata: SubtitleTrack, block: SubtitleQuery.() -> Unit) {
@@ -110,6 +94,7 @@ fun outputs(metadata: Media, block: OutputQuery.() -> Unit): List<Output> = Outp
 class VideoQuery(
     private val metadata: VideoTrack,
     private val source: Int,
+    private val attachedPic: Boolean,
 ) {
     private val outputs = mutableListOf<VideoOutput>()
 
@@ -117,6 +102,7 @@ class VideoQuery(
         outputs += VideoOutput(
             name,
             source,
+            attachedPic,
             VideoEncoding.Copy,
             false,
             metadata.width,
@@ -132,6 +118,7 @@ class VideoQuery(
         outputs += VideoOutput(
             name,
             source,
+            attachedPic,
             VideoEncoding.Transcode(profile, bitrate),
             false,
             metadata.width,
@@ -147,6 +134,7 @@ class VideoQuery(
         outputs += VideoOutput(
             name,
             source,
+            attachedPic,
             VideoEncoding.Copy,
             true,
             width,
@@ -164,6 +152,7 @@ class VideoQuery(
         outputs += VideoOutput(
             name,
             source,
+            attachedPic,
             VideoEncoding.Transcode(profile, bitrate),
             true,
             width,
