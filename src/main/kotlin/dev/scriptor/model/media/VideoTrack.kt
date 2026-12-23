@@ -22,6 +22,7 @@ object VideoTrackTable : UuidTable("video_track") {
     val language = text("language").nullable()
     val title = text("title").nullable()
     val default = bool("default")
+    val attachedPic = bool("attachedPic")
 
     init {
         uniqueIndex(media, index)
@@ -70,6 +71,9 @@ class VideoTrack(id: EntityID<Uuid>) : UuidEntity(id) {
 
     @JsonProperty
     var default by VideoTrackTable.default
+
+    @JsonProperty
+    var attachedPic by VideoTrackTable.attachedPic
 
     override fun toString(): String {
         return "VideoTrack(id=$id, media=${media.id}, index=$index, codec=${codec}, width=$width, height=$height, bitRate=$bitRate, frameRate=$frameRate, profile=$profile, level=$level, language=$language, title=$title, default=$default)"

@@ -223,9 +223,6 @@ fun getFileMetadata(path: Path) {
                 val default = stream.disposition.default?.toInt() == 1
                 val attachedPic = stream.disposition.attachedPic?.toInt() == 1
 
-                if (attachedPic)
-                    continue
-
                 sharedDb {
                     VideoTrack.new {
                         this.media = media
@@ -240,6 +237,7 @@ fun getFileMetadata(path: Path) {
                         this.language = language
                         this.title = title
                         this.default = default
+                        this.attachedPic = attachedPic
                     }
                 }
             }

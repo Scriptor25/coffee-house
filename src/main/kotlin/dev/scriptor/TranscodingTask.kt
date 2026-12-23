@@ -223,6 +223,9 @@ data class NewTranscodingTask(
                     when {
                         enable -> {
                             for (video in media.video) {
+                                if (video.attachedPic)
+                                    continue
+
                                 video(video) {
                                     for (variant in variants[video.index].orEmpty()) {
                                         when (variant) {
@@ -249,7 +252,8 @@ data class NewTranscodingTask(
                             }
 
                             for (track in media.subtitles) {
-                                if (CodecId(track.codec) !in text) continue
+                                if (CodecId(track.codec) !in text)
+                                    continue
 
                                 subtitle(track) {
                                     transcode()
@@ -259,6 +263,9 @@ data class NewTranscodingTask(
 
                         else -> {
                             for (video in media.video) {
+                                if (video.attachedPic)
+                                    continue
+
                                 video(video) {
                                     for (variant in variants[video.index].orEmpty()) {
                                         when (variant) {
@@ -283,7 +290,8 @@ data class NewTranscodingTask(
                             }
 
                             for (track in media.subtitles) {
-                                if (CodecId(track.codec) !in text) continue
+                                if (CodecId(track.codec) !in text)
+                                    continue
 
                                 subtitle(track) {
                                     copy()
