@@ -157,11 +157,8 @@ class CommandBuilder(
             ?: error("missing video pipeline for track $source")
 
         val extra = when (strategy) {
-            HlsStrategy.VIRTUAL_KEYFRAMES -> listOf(
-                "-force_key_frames:$index", "expr:gte(t,n_forced*6)",
-            )
-
-            else -> emptyList()
+            HlsStrategy.PARTIAL, HlsStrategy.VIRTUAL -> emptyList()
+            HlsStrategy.VIRTUAL_KEYFRAMES -> listOf("-force_key_frames:$index", "expr:gte(t,n_forced*6)")
         }
 
         return output.encoding(index, videoPipeline.encode.encoder) + extra
@@ -225,9 +222,8 @@ class CommandBuilder(
         val variantMap = buildVariantMap()
 
         val flags = when (strategy) {
-            HlsStrategy.PARTIAL -> "independent_segments+temp_file"
+            HlsStrategy.PARTIAL, HlsStrategy.VIRTUAL_KEYFRAMES -> "independent_segments+temp_file"
             HlsStrategy.VIRTUAL -> "split_by_time+temp_file"
-            HlsStrategy.VIRTUAL_KEYFRAMES -> "independent_segments+temp_file"
         }
 
         return listOf(
