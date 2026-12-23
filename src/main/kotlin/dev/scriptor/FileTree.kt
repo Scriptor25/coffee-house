@@ -57,7 +57,7 @@ fun walkFileTree(log: Logger, root: Path): Nodes {
     val shows = mutableListOf<ShowNode>()
     val others = mutableListOf<Path>()
 
-    root.visitFileTree {
+    root.visitFileTree(followLinks = true) {
         onPreVisitDirectory { directory, _ ->
             when {
                 moviesPath != null -> when {

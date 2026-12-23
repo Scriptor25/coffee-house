@@ -41,15 +41,44 @@ class TranscodingManager(
     private val requirements: TranscodingRequirements,
     private val allowed: Set<String> = setOf("2160p", "1440p", "1080p", "720p", "480p", "360p", "144p"),
 ) {
-    private val definedVariants: List<Variant> = listOf(
-        ScaleVariant("2160p", 3840, 2160, 16_000_000L, Profile.HIGH),
-        ScaleVariant("1440p", 2560, 1440, 8_000_000L, Profile.HIGH),
-        ScaleVariant("1080p", 1920, 1080, 6_000_000L, Profile.MEDIUM),
-        ScaleVariant("720p", 1280, 720, 3_000_000L, Profile.MEDIUM),
-        ScaleVariant("480p", 854, 480, 1_500_000L, Profile.LOW),
-        ScaleVariant("360p", 640, 360, 750_000L, Profile.LOW),
-        ScaleVariant("144p", 256, 144, 300_000L, Profile.POTATO),
-    )
+    private companion object {
+        val definedVariants: List<Variant> = listOf(
+            ScaleVariant("2160p", 3840, 2160, 16_000_000L, Profile.HIGH),
+            ScaleVariant("1440p", 2560, 1440, 8_000_000L, Profile.HIGH),
+            ScaleVariant("1080p", 1920, 1080, 6_000_000L, Profile.MEDIUM),
+            ScaleVariant("720p", 1280, 720, 3_000_000L, Profile.MEDIUM),
+            ScaleVariant("480p", 854, 480, 1_500_000L, Profile.LOW),
+            ScaleVariant("360p", 640, 360, 750_000L, Profile.LOW),
+            ScaleVariant("144p", 256, 144, 300_000L, Profile.POTATO),
+        )
+
+        val bitmap = setOf(
+            CodecId("dvb_subtitle"),
+            CodecId("dvd_subtitle"),
+            CodecId("hdmv_pgs_subtitle"),
+            CodecId("xsub"),
+        )
+
+        val text = setOf(
+            CodecId("ass"),
+            CodecId("ssa"),
+            CodecId("jacosub"),
+            CodecId("microdvd"),
+            CodecId("mov_text"),
+            CodecId("mpl2"),
+            CodecId("pjs"),
+            CodecId("realtext"),
+            CodecId("sami"),
+            CodecId("srt"),
+            CodecId("subrip"),
+            CodecId("subviewer"),
+            CodecId("subviewer1"),
+            CodecId("text"),
+            CodecId("ttml"),
+            CodecId("vplayer"),
+            CodecId("webvtt"),
+        )
+    }
 
     private val group = ThreadGroup("transcoding")
     private val tasks: MutableMap<Uuid, TranscodingTask> = ConcurrentHashMap()
@@ -87,24 +116,42 @@ class TranscodingManager(
 
     private fun estimateSize(
         media: Media,
-        variants: Map<Int, List<Variant>>,
-    ): Long = sharedDb {
-        val videoBitrate = media.video.sumOf { track ->
-            variants[track.index].orEmpty().sumOf { variant ->
-                when (variant) {
-                    is OriginalVariant -> track.bitRate ?: OriginalVariant.BITRATE
-                    is ScaleVariant -> variant.bitrate
+        outputs: List<Output>,
+        videoPipelines: Map<Int, VideoPipeline>,
+        audioPipelines: Map<Int, AudioPipeline>,
+        subtitlePipelines: Map<Int, SubtitlePipeline>,
+    ): Long = run {
+        val bitrate = outputs
+            .mapNotNull { output ->
+                when (output) {
+                    is VideoOutput -> when (output.encoding) {
+                        is VideoEncoding.Copy -> media.video.single { it.index == output.source }.bitRate ?: 0L
+                        is VideoEncoding.Transcode -> {
+                            val videoPipeline = videoPipelines.getValue(output.source)
+                            videoPipeline.encode.encoder.bitrate(
+                                output.encoding.profile,
+                                output.encoding.bitrate,
+                            )
+                        }
+                    }
+
+                    is AudioOutput -> when (output.encoding) {
+                        is AudioEncoding.Copy -> media.audio.single { it.index == output.source }.bitRate ?: 0L
+                        is AudioEncoding.Transcode -> {
+                            val audioPipeline = audioPipelines.getValue(output.source)
+                            audioPipeline.encode.encoder.bitrate(
+                                output.encoding.profile,
+                                output.encoding.channels,
+                            )
+                        }
+                    }
+
+                    is SubtitleOutput -> 0L
                 }
             }
-        }
+            .sum()
 
-        val audioBitrate = media.audio.sumOf { it.bitRate ?: 640_000L }
-
-        val totalBitrate = videoBitrate + audioBitrate
-
-        val estimated = media.duration * (totalBitrate / 8L) * 1.3
-
-        maxOf(estimated.toLong(), media.size)
+        return (media.duration * (bitrate / 8L) * 1.3).toLong()
     }
 
     private fun reserve(
@@ -201,7 +248,7 @@ class TranscodingManager(
         }
     }
 
-    private fun variants(item: VideoTrack): List<Variant> {
+    private fun generateVariants(item: VideoTrack): List<Variant> {
         val sourceWidth = (item.width ushr 1) shl 1
         val sourceHeight = (item.height ushr 1) shl 1
 
@@ -244,7 +291,94 @@ class TranscodingManager(
         return result
     }
 
-    private fun createVideoBackend(
+    private fun generateOutputs(
+        media: Media,
+        variants: Map<Int, List<Variant>>,
+    ): List<Output> = sharedDb {
+        outputs(media) {
+            when {
+                requirements.enable -> {
+                    for (video in media.video) {
+                        if (video.attachedPic)
+                            continue
+
+                        video(video) {
+                            for (variant in variants[video.index].orEmpty()) {
+                                when (variant) {
+                                    is OriginalVariant -> transcode(
+                                        variant.name,
+                                    )
+
+                                    is ScaleVariant -> transcode(
+                                        variant.name,
+                                        variant.profile,
+                                        variant.bitrate,
+                                        variant.width,
+                                        variant.height,
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    for (track in media.audio) {
+                        audio(track) {
+                            transcode()
+                        }
+                    }
+
+                    for (track in media.subtitles) {
+                        if (CodecId(track.codec) !in text)
+                            continue
+
+                        subtitle(track) {
+                            transcode()
+                        }
+                    }
+                }
+
+                else -> {
+                    for (video in media.video) {
+                        if (video.attachedPic)
+                            continue
+
+                        video(video) {
+                            for (variant in variants[video.index].orEmpty()) {
+                                when (variant) {
+                                    is OriginalVariant -> copy(
+                                        variant.name,
+                                    )
+
+                                    is ScaleVariant -> copy(
+                                        variant.name,
+                                        variant.width,
+                                        variant.height,
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    for (track in media.audio) {
+                        audio(track) {
+                            copy()
+                        }
+                    }
+
+                    for (track in media.subtitles) {
+                        if (CodecId(track.codec) !in text)
+                            continue
+
+                        subtitle(track) {
+                            copy()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun createBackend(
         track: VideoTrack,
         device: Device?,
         input: Codec,
@@ -326,7 +460,7 @@ class TranscodingManager(
         }
     }
 
-    private fun createAudioBackend(
+    private fun createBackend(
         track: AudioTrack,
         device: Device?,
         input: Codec,
@@ -378,7 +512,7 @@ class TranscodingManager(
         }
     }
 
-    private fun createSubtitleBackend(
+    private fun createBackend(
         track: SubtitleTrack,
         device: Device?,
         input: Codec,
@@ -439,7 +573,7 @@ class TranscodingManager(
 
         val videoPipelines = video.associate { track ->
             track.index to localDb {
-                variants[track.index] = variants(track)
+                variants[track.index] = generateVariants(track)
 
                 val input = Codec[CodecId(track.codec)]
                 val output = Codec[requirements.video]
@@ -480,10 +614,10 @@ class TranscodingManager(
                                     ?: Int.MAX_VALUE
                             }.thenComparing(Capabilities::compare))
 
-                        val decodeBackend = createVideoBackend(track, decodeDevice, input, output)
+                        val decodeBackend = createBackend(track, decodeDevice, input, output)
                         val encodeBackend = when {
                             decodeDevice == encodeDevice -> decodeBackend
-                            else -> createVideoBackend(track, encodeDevice, input, output)
+                            else -> createBackend(track, encodeDevice, input, output)
                         }
 
                         val splitScaleBackend = when {
@@ -500,7 +634,7 @@ class TranscodingManager(
                     }
 
                     else -> {
-                        val backend = createVideoBackend(track, transcodeDevice, input, output)
+                        val backend = createBackend(track, transcodeDevice, input, output)
 
                         VideoPipeline(backend)
                     }
@@ -549,10 +683,10 @@ class TranscodingManager(
                                     ?: Int.MAX_VALUE
                             }.thenComparing(Capabilities::compare))
 
-                        val decodeBackend = createAudioBackend(track, decodeDevice, input, output)
+                        val decodeBackend = createBackend(track, decodeDevice, input, output)
                         val encodeBackend = when {
                             decodeDevice == encodeDevice -> decodeBackend
-                            else -> createAudioBackend(track, encodeDevice, input, output)
+                            else -> createBackend(track, encodeDevice, input, output)
                         }
 
                         AudioPipeline(
@@ -562,7 +696,7 @@ class TranscodingManager(
                     }
 
                     else -> {
-                        val backend = createAudioBackend(track, transcodeDevice, input, output)
+                        val backend = createBackend(track, transcodeDevice, input, output)
 
                         AudioPipeline(backend)
                     }
@@ -611,10 +745,10 @@ class TranscodingManager(
                                     ?: Int.MAX_VALUE
                             }.thenComparing(Capabilities::compare))
 
-                        val decodeBackend = createSubtitleBackend(track, decodeDevice, input, output)
+                        val decodeBackend = createBackend(track, decodeDevice, input, output)
                         val encodeBackend = when {
                             decodeDevice == encodeDevice -> decodeBackend
-                            else -> createSubtitleBackend(track, encodeDevice, input, output)
+                            else -> createBackend(track, encodeDevice, input, output)
                         }
 
                         SubtitlePipeline(
@@ -624,7 +758,7 @@ class TranscodingManager(
                     }
 
                     else -> {
-                        val backend = createSubtitleBackend(track, transcodeDevice, input, output)
+                        val backend = createBackend(track, transcodeDevice, input, output)
 
                         SubtitlePipeline(backend)
                     }
@@ -632,14 +766,25 @@ class TranscodingManager(
             }
         }
 
-        val estimatedSize = estimateSize(media, variants)
+        val outputs = generateOutputs(
+            media,
+            variants,
+        )
+
+        val estimatedSize = estimateSize(
+            media,
+            outputs,
+            videoPipelines,
+            audioPipelines,
+            subtitlePipelines,
+        )
 
         return NewTranscodingTask(
             media,
             path,
-            requirements.hlsStrategy,
+            requirements.strategy,
             group,
-            variants,
+            outputs,
             ffmpeg,
             requirements.enable,
             requirements.device,
@@ -673,7 +818,7 @@ class TranscodingManager(
                     TranscodingState.FINISHED -> CachedTranscodingTask(
                         media,
                         entry.path,
-                        requirements.hlsStrategy,
+                        requirements.strategy,
                     )
 
                     TranscodingState.CREATED -> createNewTranscodingTask(

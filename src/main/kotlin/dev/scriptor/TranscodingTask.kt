@@ -6,7 +6,6 @@ import dev.scriptor.hls.deserialize
 import dev.scriptor.model.Transcoding
 import dev.scriptor.model.TranscodingState
 import dev.scriptor.model.TranscodingTable
-import dev.scriptor.model.ffmpeg.CodecId
 import dev.scriptor.model.media.Media
 import dev.scriptor.pipeline.AudioPipeline
 import dev.scriptor.pipeline.SubtitlePipeline
@@ -77,7 +76,7 @@ sealed interface TranscodingTask {
 
         val extXMap = HlsPlaylistEntry(
             name = HlsPlaylistEntry.EXT_X_MAP,
-            attributes = listOf("URI" to "\"segment_init.mp4\""),
+            attributes = listOf("URI" to "\"init_$name.mp4\""),
         )
 
         val extInfCurrent = playlist.filter(HlsPlaylistEntry.EXT_INF)
@@ -159,7 +158,7 @@ data class NewTranscodingTask(
     override val path: Path,
     override val strategy: HlsStrategy,
     val group: ThreadGroup,
-    val variants: Map<Int, List<Variant>>,
+    val outputs: List<Output>,
     val ffmpeg: String,
     val enable: Boolean,
     val device: String?,
@@ -172,33 +171,6 @@ data class NewTranscodingTask(
 
     private companion object {
         var next = 0L
-
-        val bitmap = setOf(
-            CodecId("dvb_subtitle"),
-            CodecId("dvd_subtitle"),
-            CodecId("hdmv_pgs_subtitle"),
-            CodecId("xsub"),
-        )
-
-        val text = setOf(
-            CodecId("ass"),
-            CodecId("ssa"),
-            CodecId("jacosub"),
-            CodecId("microdvd"),
-            CodecId("mov_text"),
-            CodecId("mpl2"),
-            CodecId("pjs"),
-            CodecId("realtext"),
-            CodecId("sami"),
-            CodecId("srt"),
-            CodecId("subrip"),
-            CodecId("subviewer"),
-            CodecId("subviewer1"),
-            CodecId("text"),
-            CodecId("ttml"),
-            CodecId("vplayer"),
-            CodecId("webvtt"),
-        )
     }
 
     val id = next++
@@ -269,106 +241,23 @@ data class NewTranscodingTask(
 
     context(log: Logger)
     private fun process(): Boolean {
-        val command = run {
-            val outputs = sharedDb {
-                outputs(media) {
-                    when {
-                        enable -> {
-                            for (video in media.video) {
-                                if (video.attachedPic)
-                                    continue
+        val command = CommandBuilder(
+            ffmpeg,
+            enable,
+            device,
+            media.path,
+            path,
+            outputs,
+            videoPipelines,
+            audioPipelines,
+            subtitlePipelines,
+            strategy,
+        ).build()
 
-                                video(video) {
-                                    for (variant in variants[video.index].orEmpty()) {
-                                        when (variant) {
-                                            is OriginalVariant -> transcode(
-                                                variant.name,
-                                            )
+        val code = start(command, "process-$id") {
+            directory(path.toFile())
+        }.waitFor()
 
-                                            is ScaleVariant -> transcode(
-                                                variant.name,
-                                                variant.profile,
-                                                variant.bitrate,
-                                                variant.width,
-                                                variant.height,
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-
-                            for (track in media.audio) {
-                                audio(track) {
-                                    transcode()
-                                }
-                            }
-
-                            for (track in media.subtitles) {
-                                if (CodecId(track.codec) !in text)
-                                    continue
-
-                                subtitle(track) {
-                                    transcode()
-                                }
-                            }
-                        }
-
-                        else -> {
-                            for (video in media.video) {
-                                if (video.attachedPic)
-                                    continue
-
-                                video(video) {
-                                    for (variant in variants[video.index].orEmpty()) {
-                                        when (variant) {
-                                            is OriginalVariant -> copy(
-                                                variant.name,
-                                            )
-
-                                            is ScaleVariant -> copy(
-                                                variant.name,
-                                                variant.width,
-                                                variant.height,
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-
-                            for (track in media.audio) {
-                                audio(track) {
-                                    copy()
-                                }
-                            }
-
-                            for (track in media.subtitles) {
-                                if (CodecId(track.codec) !in text)
-                                    continue
-
-                                subtitle(track) {
-                                    copy()
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            CommandBuilder(
-                ffmpeg,
-                enable,
-                device,
-                media.path,
-                path,
-                outputs,
-                videoPipelines,
-                audioPipelines,
-                subtitlePipelines,
-                strategy,
-            ).build()
-        }
-
-        val code = start(command, "process-$id").waitFor()
         if (code != 0) {
             log.warning("process-$id failed with exit code $code")
             return false

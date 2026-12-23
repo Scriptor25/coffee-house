@@ -23,6 +23,11 @@ sealed interface VideoEncoder : Encoder {
         }
     }
 
+    fun bitrate(
+        profile: Profile,
+        bitrate: Long,
+    ): Long? = bitrate
+
     operator fun invoke(
         index: Int,
         profile: Profile,

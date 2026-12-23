@@ -61,24 +61,21 @@ class CommandBuilder(
                 val video = outputs.filterIsInstance<VideoOutput>()
                 val videoSources = video.map(VideoOutput::source).distinct()
                 for (source in videoSources) {
-                    val videoPipeline = videoPipelines[source]
-                        ?: error("missing video pipeline for track $source")
+                    val videoPipeline = videoPipelines.getValue(source)
                     this += VideoDecoding(source, videoPipeline.decode.decoder)
                 }
 
                 val audio = outputs.filterIsInstance<AudioOutput>()
                 val audioSources = audio.map(AudioOutput::source).distinct()
                 for (source in audioSources) {
-                    val audioPipeline = audioPipelines[source]
-                        ?: error("missing audio pipeline for track $source")
+                    val audioPipeline = audioPipelines.getValue(source)
                     this += AudioDecoding(source, audioPipeline.decode.decoder)
                 }
 
                 val subtitles = outputs.filterIsInstance<SubtitleOutput>()
                 val subtitleSources = subtitles.map(SubtitleOutput::source).distinct()
                 for (source in subtitleSources) {
-                    val subtitlePipeline = subtitlePipelines[source]
-                        ?: error("missing subtitle pipeline for track $source")
+                    val subtitlePipeline = subtitlePipelines.getValue(source)
                     this += SubtitleDecoding(source, subtitlePipeline.decode.decoder)
                 }
             }
@@ -99,11 +96,9 @@ class CommandBuilder(
 
         val filter = buildString {
             for (source in sources) {
-                val videoPipeline = videoPipelines[source]
-                    ?: error("missing video pipeline for track $source")
+                val videoPipeline = videoPipelines.getValue(source)
 
-                val count = counts[source]
-                    ?: error("missing mapping for track $source")
+                val count = counts.getValue(source)
 
                 append("[0:$source]")
                 append(videoPipeline.split(count).joinToString(","))
@@ -153,8 +148,7 @@ class CommandBuilder(
 
     private fun buildVideoEncode(index: Int, output: VideoOutput): List<String> {
         val source = output.source
-        val videoPipeline = videoPipelines[source]
-            ?: error("missing video pipeline for track $source")
+        val videoPipeline = videoPipelines.getValue(source)
 
         val extra = when (strategy) {
             HlsStrategy.PARTIAL, HlsStrategy.VIRTUAL -> emptyList()
@@ -166,15 +160,13 @@ class CommandBuilder(
 
     private fun buildAudioEncode(index: Int, output: AudioOutput): List<String> {
         val source = output.source
-        val audioPipeline = audioPipelines[source]
-            ?: error("missing audio pipeline for track $source")
+        val audioPipeline = audioPipelines.getValue(source)
         return output.encoding(index, audioPipeline.encode.encoder)
     }
 
     private fun buildSubtitleEncode(index: Int, output: SubtitleOutput): List<String> {
         val source = output.source
-        val subtitlePipeline = subtitlePipelines[source]
-            ?: error("missing subtitle pipeline for track $source")
+        val subtitlePipeline = subtitlePipelines.getValue(source)
         return output.encoding(index, subtitlePipeline.encode.encoder)
     }
 
@@ -236,7 +228,7 @@ class CommandBuilder(
             "-hls_list_size", "0",
             "-hls_flags", flags,
             "-hls_segment_type", "fmp4",
-            "-hls_fmp4_init_filename", "segment_init.mp4",
+            "-hls_fmp4_init_filename", "init_%v.mp4",
             "-hls_segment_filename", (cache / "%v" / "segment%d.mp4").absolutePathString(),
             (cache / "%v" / "index.m3u8").absolutePathString(),
         )
