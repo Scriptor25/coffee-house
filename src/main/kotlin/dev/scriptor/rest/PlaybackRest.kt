@@ -3,6 +3,9 @@ package dev.scriptor.rest
 import dev.scriptor.JsonArrayNode
 import dev.scriptor.TranscodingManager
 import dev.scriptor.context.PlaybackContext
+import dev.scriptor.hls.HlsPlaylist
+import dev.scriptor.hls.HlsPlaylistEntry
+import dev.scriptor.hls.serialize
 import dev.scriptor.jsonOf
 import dev.scriptor.model.CreatePlaybackBody
 import dev.scriptor.model.RangeHeader
@@ -133,15 +136,20 @@ class PlaybackRest {
         val item = item(token, index)
 
         val task = transcoding.task(item)
-        val text = task.master()
+        val playlist = task.master()
             ?: throw NotFoundSignal()
 
-        val manifest = text.lines().let {
-            (it + """#EXT-X-SESSION-DATA:DATA-ID="com.apple.hls.chapters",URI="chapters.json"""")
-                .joinToString("\n")
-        }
+        val extended = HlsPlaylist(
+            playlist.entries + HlsPlaylistEntry(
+                name = HlsPlaylistEntry.EXT_X_SESSION_DATA,
+                attributes = listOf(
+                    "DATA-ID" to "\"com.apple.hls.chapters\"",
+                    "URI" to "\"chapters.json\"",
+                ),
+            ),
+        )
 
-        return manifest
+        return extended.serialize()
     }
 
     @Get("/[token]/[index]/[name]/index.m3u8", "application/vnd.apple.mpegurl")
@@ -158,10 +166,10 @@ class PlaybackRest {
         val item = item(token, index)
 
         val task = transcoding.task(item)
-        val text = task.index(name)
+        val playlist = task.index(name)
             ?: throw NotFoundSignal()
 
-        return text
+        return playlist.serialize()
     }
 
     @Get("/[token]/[index]/[name]/[segment].mp4", "video/mp4")

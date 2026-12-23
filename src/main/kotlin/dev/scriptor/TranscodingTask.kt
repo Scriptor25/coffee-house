@@ -1,5 +1,8 @@
 package dev.scriptor
 
+import dev.scriptor.hls.HlsPlaylist
+import dev.scriptor.hls.HlsPlaylistEntry
+import dev.scriptor.hls.deserialize
 import dev.scriptor.model.Transcoding
 import dev.scriptor.model.TranscodingState
 import dev.scriptor.model.TranscodingTable
@@ -12,6 +15,7 @@ import org.jetbrains.exposed.v1.core.eq
 import java.nio.file.Path
 import java.util.logging.Logger
 import kotlin.io.path.*
+import kotlin.math.absoluteValue
 import kotlin.math.ceil
 import kotlin.time.Clock
 
@@ -21,12 +25,103 @@ sealed interface TranscodingTask {
     val path: Path
 
     context(_: Logger)
-    fun master(): String? =
-        waitFor(path / "master.m3u8")?.readText()
+    fun master(): HlsPlaylist? {
+        val masterPath = waitFor(path / "master.m3u8")
+            ?: return null
+        val playlist = masterPath
+            .readText()
+            .let(HlsPlaylist::deserialize)
+
+        return playlist
+    }
 
     context(_: Logger)
-    fun index(name: String): String? =
-        waitFor(path / name / "index.m3u8")?.readText()
+    fun index(name: String): HlsPlaylist? {
+        val indexPath = waitFor(path / name / "index.m3u8")
+            ?: return null
+        val playlist = indexPath
+            .readText()
+            .let(HlsPlaylist::deserialize)
+
+        val extM3U = playlist.find(HlsPlaylistEntry.EXT_M3U)
+            ?: HlsPlaylistEntry(
+                name = HlsPlaylistEntry.EXT_M3U,
+            )
+        val extXVersion = playlist.find(HlsPlaylistEntry.EXT_X_VERSION)
+            ?: HlsPlaylistEntry(
+                name = HlsPlaylistEntry.EXT_X_VERSION,
+                attributes = listOf(null to "7"),
+            )
+        val extXTargetDuration = playlist.find(HlsPlaylistEntry.EXT_X_TARGET_DURATION)
+            ?: HlsPlaylistEntry(
+                name = HlsPlaylistEntry.EXT_X_TARGET_DURATION,
+                attributes = listOf(null to "6"),
+            )
+        val extXMediaSequence = playlist.find(HlsPlaylistEntry.EXT_X_MEDIA_SEQUENCE)
+            ?: HlsPlaylistEntry(
+                name = HlsPlaylistEntry.EXT_X_MEDIA_SEQUENCE,
+                attributes = listOf(null to "0"),
+            )
+
+        val extXIndependentSegments = playlist.find(HlsPlaylistEntry.EXT_X_INDEPENDENT_SEGMENTS)
+
+        val extXPlaylistType = HlsPlaylistEntry(
+            name = HlsPlaylistEntry.EXT_X_PLAYLIST_TYPE,
+            attributes = listOf(null to "VOD"),
+        )
+
+        val extXMap = HlsPlaylistEntry(
+            name = HlsPlaylistEntry.EXT_X_MAP,
+            attributes = listOf("URI" to "\"segment_init.mp4\""),
+        )
+
+        val extInfCurrent = playlist.filter(HlsPlaylistEntry.EXT_INF)
+
+        val current = extInfCurrent
+            .mapNotNull { it.attributes?.get(0)?.second?.toDouble() }
+            .sum()
+        val remainder = media.duration - current
+
+        val extInf = when {
+            remainder.absoluteValue < 0.1 -> extInfCurrent
+            else -> {
+                val count = ceil(remainder / 6.0).toInt()
+
+                extInfCurrent + buildList {
+                    for (index in 0 until count) {
+                        val duration = (remainder - 6.0 * index).coerceIn(0.0, 6.0)
+
+                        this += HlsPlaylistEntry(
+                            name = HlsPlaylistEntry.EXT_INF,
+                            attributes = listOf(
+                                null to "%.6f".format(duration),
+                                null to null,
+                            ),
+                            value = "segment${extInfCurrent.size + index}.mp4"
+                        )
+                    }
+                }
+            }
+        }
+
+        val extXEndList = HlsPlaylistEntry(
+            name = HlsPlaylistEntry.EXT_X_END_LIST,
+        )
+
+        return HlsPlaylist(
+            buildList {
+                this += extM3U
+                this += extXVersion
+                this += extXTargetDuration
+                this += extXMediaSequence
+                extXIndependentSegments?.let(this::add)
+                this += extXPlaylistType
+                this += extXMap
+                this += extInf
+                this += extXEndList
+            }
+        )
+    }
 
     context(_: Logger)
     fun segment(name: String, segment: String): Path? =
@@ -104,55 +199,6 @@ data class NewTranscodingTask(
 
     @Volatile
     var state: TranscodingState = TranscodingState.CREATED
-
-    val active: Boolean
-        get() = state == TranscodingState.CREATED || state == TranscodingState.PROCESSING
-
-    context(_: Logger)
-    override fun index(name: String): String? = when (strategy) {
-        HlsStrategy.VIRTUAL if active -> {
-            val count = ceil(media.duration / 6.0).toInt()
-
-            buildString {
-                appendLine("#EXTM3U")
-                appendLine("#EXT-X-VERSION:7")
-                appendLine("#EXT-X-TARGETDURATION:6")
-                appendLine("#EXT-X-MEDIA-SEQUENCE:0")
-                appendLine("#EXT-X-PLAYLIST-TYPE:VOD")
-                appendLine("""#EXT-X-MAP:URI="init_$name.mp4"""")
-
-                repeat(count) { index ->
-                    appendLine("#EXTINF:6.000000")
-                    appendLine("segment$index.mp4")
-                }
-
-                appendLine("#EXT-X-ENDLIST")
-            }
-        }
-
-        HlsStrategy.VIRTUAL_KEYFRAMES if active -> {
-            val count = ceil(media.duration / 6.0).toInt()
-
-            buildString {
-                appendLine("#EXTM3U")
-                appendLine("#EXT-X-VERSION:7")
-                appendLine("#EXT-X-TARGETDURATION:6")
-                appendLine("#EXT-X-MEDIA-SEQUENCE:0")
-                appendLine("#EXT-X-PLAYLIST-TYPE:VOD")
-                appendLine("#EXT-X-INDEPENDENT-SEGMENTS")
-                appendLine("""#EXT-X-MAP:URI="init_$name.mp4"""")
-
-                repeat(count) { index ->
-                    appendLine("#EXTINF:6.000000")
-                    appendLine("segment$index.mp4")
-                }
-
-                appendLine("#EXT-X-ENDLIST")
-            }
-        }
-
-        else -> super.index(name)
-    }
 
     context(log: Logger)
     override fun waitFor(path: Path): Path? {
