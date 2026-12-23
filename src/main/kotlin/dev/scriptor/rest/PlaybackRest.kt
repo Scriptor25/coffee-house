@@ -20,8 +20,6 @@ import dev.scriptor.sharedDb
 import java.nio.channels.FileChannel
 import java.nio.file.Path
 import java.util.logging.Logger
-import kotlin.io.path.readText
-import kotlin.io.path.useLines
 
 @Controller("/resource/playback")
 class PlaybackRest {
@@ -135,10 +133,10 @@ class PlaybackRest {
         val item = item(token, index)
 
         val task = transcoding.task(item)
-        val path = task.master()
+        val text = task.master()
             ?: throw NotFoundSignal()
 
-        val manifest = path.useLines {
+        val manifest = text.lines().let {
             (it + """#EXT-X-SESSION-DATA:DATA-ID="com.apple.hls.chapters",URI="chapters.json"""")
                 .joinToString("\n")
         }
@@ -160,10 +158,10 @@ class PlaybackRest {
         val item = item(token, index)
 
         val task = transcoding.task(item)
-        val path = task.index(name)
+        val text = task.index(name)
             ?: throw NotFoundSignal()
 
-        return path.readText()
+        return text
     }
 
     @Get("/[token]/[index]/[name]/[segment].mp4", "video/mp4")

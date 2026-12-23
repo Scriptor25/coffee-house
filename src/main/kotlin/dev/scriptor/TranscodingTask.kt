@@ -12,6 +12,7 @@ import org.jetbrains.exposed.v1.core.eq
 import java.nio.file.Path
 import java.util.logging.Logger
 import kotlin.io.path.*
+import kotlin.math.ceil
 import kotlin.time.Clock
 
 sealed interface TranscodingTask {
@@ -20,12 +21,12 @@ sealed interface TranscodingTask {
     val path: Path
 
     context(_: Logger)
-    fun master(): Path? =
-        waitFor(path / "master.m3u8")
+    fun master(): String? =
+        waitFor(path / "master.m3u8")?.readText()
 
     context(_: Logger)
-    fun index(name: String): Path? =
-        waitFor(path / name / "index.m3u8")
+    fun index(name: String): String? =
+        waitFor(path / name / "index.m3u8")?.readText()
 
     context(_: Logger)
     fun segment(name: String, segment: String): Path? =
@@ -63,7 +64,7 @@ data class NewTranscodingTask(
     val videoPipelines: Map<Int, VideoPipeline>,
     val audioPipelines: Map<Int, AudioPipeline>,
     val subtitlePipelines: Map<Int, SubtitlePipeline>,
-    val hlsStrategy: HlsStrategy,
+    val strategy: HlsStrategy,
     val reserve: () -> Boolean,
     val free: (Boolean) -> Unit,
 ) : TranscodingTask {
@@ -103,6 +104,55 @@ data class NewTranscodingTask(
 
     @Volatile
     var state: TranscodingState = TranscodingState.CREATED
+
+    val active: Boolean
+        get() = state == TranscodingState.CREATED || state == TranscodingState.PROCESSING
+
+    context(_: Logger)
+    override fun index(name: String): String? = when (strategy) {
+        HlsStrategy.VIRTUAL if active -> {
+            val count = ceil(media.duration / 6.0).toInt()
+
+            buildString {
+                appendLine("#EXTM3U")
+                appendLine("#EXT-X-VERSION:7")
+                appendLine("#EXT-X-TARGETDURATION:6")
+                appendLine("#EXT-X-MEDIA-SEQUENCE:0")
+                appendLine("#EXT-X-PLAYLIST-TYPE:VOD")
+                appendLine("""#EXT-X-MAP:URI="init_$name.mp4"""")
+
+                repeat(count) { index ->
+                    appendLine("#EXTINF:6.000000")
+                    appendLine("segment$index.mp4")
+                }
+
+                appendLine("#EXT-X-ENDLIST")
+            }
+        }
+
+        HlsStrategy.VIRTUAL_KEYFRAMES if active -> {
+            val count = ceil(media.duration / 6.0).toInt()
+
+            buildString {
+                appendLine("#EXTM3U")
+                appendLine("#EXT-X-VERSION:7")
+                appendLine("#EXT-X-TARGETDURATION:6")
+                appendLine("#EXT-X-MEDIA-SEQUENCE:0")
+                appendLine("#EXT-X-PLAYLIST-TYPE:VOD")
+                appendLine("#EXT-X-INDEPENDENT-SEGMENTS")
+                appendLine("""#EXT-X-MAP:URI="init_$name.mp4"""")
+
+                repeat(count) { index ->
+                    appendLine("#EXTINF:6.000000")
+                    appendLine("segment$index.mp4")
+                }
+
+                appendLine("#EXT-X-ENDLIST")
+            }
+        }
+
+        else -> super.index(name)
+    }
 
     context(log: Logger)
     override fun waitFor(path: Path): Path? {
@@ -254,7 +304,7 @@ data class NewTranscodingTask(
                 videoPipelines,
                 audioPipelines,
                 subtitlePipelines,
-                hlsStrategy,
+                strategy,
             ).build()
         }
 
