@@ -49,6 +49,8 @@ data class StreamDispositionNode(
     val default: Number? = null,
     @all:JsonProperty
     val forced: Number? = null,
+    @all:JsonProperty("attached_pic")
+    val attachedPic: Number? = null,
 )
 
 @JsonSerializable
@@ -219,6 +221,10 @@ fun getFileMetadata(path: Path) {
                 val title = stream.tags.title
 
                 val default = stream.disposition.default?.toInt() == 1
+                val attachedPic = stream.disposition.attachedPic?.toInt() == 1
+
+                if (attachedPic)
+                    continue
 
                 sharedDb {
                     VideoTrack.new {
