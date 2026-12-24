@@ -1,6 +1,7 @@
 package dev.scriptor.rest
 
 import dev.scriptor.component.*
+import dev.scriptor.hash
 import dev.scriptor.model.show.ParentGroup
 import dev.scriptor.model.show.Show
 import dev.scriptor.model.show.ShowTable
@@ -25,11 +26,52 @@ import kotlin.uuid.Uuid
 @Controller("/show")
 class ShowPageRest {
 
+    @ETag("/", weak = true)
+    context(searchIndex: SearchIndex)
+    fun getShowListPageETag(@QueryParameter query: String? = null): String? {
+        val decoded = query?.let { URLDecoder.decode(it, Charsets.UTF_8).trim() }
+        if (decoded != null && decoded.isEmpty())
+            return null
+
+        val shows = when (decoded) {
+            null -> sharedDb {
+                Show
+                    .all()
+                    .orderBy(ShowTable.title to SortOrder.ASC)
+                    .toList()
+            }
+
+            else -> {
+                val ids = searchIndex
+                    .search(decoded, MediaType.SHOW)
+                    .map { it.id }
+
+                sharedDb {
+                    val entities = Show
+                        .forIds(ids)
+                        .associateBy { it.id.value }
+
+                    ids.mapNotNull { entities[it] }
+                }
+            }
+        }
+
+        return hash {
+            add("query")
+            add(decoded)
+
+            add("shows")
+            for (show in shows) {
+                add(show.id)
+                add(show.title)
+                add(show.poster)
+            }
+        }
+    }
+
     @Get("/", "text/html")
     context(searchIndex: SearchIndex)
-    fun getShowListPage(
-        @QueryParameter query: String? = null,
-    ): dev.scriptor.server.result.Result {
+    fun getShowListPage(@QueryParameter query: String? = null): Result {
         val decoded = query?.let { URLDecoder.decode(it, Charsets.UTF_8).trim() }
         if (decoded != null && decoded.isEmpty())
             throw PermanentRedirectSignal(ParameterList("location" to "/show"))
@@ -117,60 +159,138 @@ class ShowPageRest {
         }.cache()
     }
 
+    @ETag("/[id]", weak = true)
+    fun getShowDetailPageETag(
+        @PathParameter id: Uuid,
+        @QueryParameter view: String? = null,
+    ): String? {
+        lateinit var show: Show
+        lateinit var groups: List<ParentGroup>
+        lateinit var items: List<Any?>
+        var viewGroup: ParentGroup? = null
+
+        sharedDb {
+            show = Show.findById(id)
+                ?: throw NotFoundSignal()
+            groups = show.groups.toList()
+
+            viewGroup = view
+                ?.let(Uuid::parseOrNull)
+                ?.let(ParentGroup::findById)
+
+            items = when (val g = viewGroup) {
+                null -> {
+                    val seasons = show.seasons
+
+                    seasons.flatMap {
+                        listOf(
+                            it.id,
+                            it.title,
+                            it.poster,
+                        )
+                    }
+                }
+
+                else -> {
+                    val groups = g.groups.filter { !it.episodes.empty() }
+
+                    groups.flatMap {
+                        listOf(
+                            it.id,
+                            it.title,
+                        )
+                    }
+                }
+            }
+        }
+
+        if (viewGroup == null && view != null)
+            return null
+
+        return hash {
+            add("show")
+            add(show.id)
+            add(show.title)
+            add(show.description)
+            add(show.backdrop)
+            add(show.poster)
+
+            add("groups")
+            for (group in groups) {
+                add(group.id)
+                add(group.title)
+            }
+
+            add("items")
+            for (item in items) {
+                add(item)
+            }
+        }
+    }
+
     @Get("/[id]", "text/html")
     fun getShowDetailPage(
         @PathParameter id: Uuid,
         @QueryParameter view: String? = null,
     ): Result {
-        val show = sharedDb { Show.findById(id) }
-            ?: throw NotFoundSignal()
+        lateinit var show: Show
+        lateinit var groups: List<ParentGroup>
+        lateinit var items: List<MediaListItem>
+        var viewGroup: ParentGroup? = null
 
-        val viewGroup = view?.let { Uuid.parseOrNull(it) }?.let { sharedDb { ParentGroup.findById(it) } }
+        sharedDb {
+            show = Show.findById(id)
+                ?: throw NotFoundSignal()
+            groups = show.groups.toList()
+
+            viewGroup = view
+                ?.let(Uuid::parseOrNull)
+                ?.let(ParentGroup::findById)
+
+            items = when (val g = viewGroup) {
+                null -> {
+                    val seasons = show.seasons
+
+                    seasons.map {
+                        MediaListItem(
+                            href = "/season/${it.id}",
+                            title = it.title,
+                            thumbnail = { htmlClass, sizes ->
+                                +component(::ImageComponent) {
+                                    this.htmlClass = htmlClass
+                                    this.sizes = sizes
+                                    this.src = it.poster
+                                }
+                            },
+                        )
+                    }
+                }
+
+                else -> {
+                    val groups = g.groups.filter { !it.episodes.empty() }
+
+                    groups.map {
+                        MediaListItem(
+                            href = "/group/${it.id}",
+                            title = it.title ?: "${it.id}",
+                            thumbnail = { htmlClass, sizes ->
+                                +component(::ImageComponent) {
+                                    this.htmlClass = htmlClass
+                                    this.sizes = sizes
+                                }
+                            }
+                        )
+                    }
+                }
+            }
+        }
+
         if (viewGroup == null && view != null) {
             throw FoundSignal(
                 ParameterList(
                     "location" to "/show/$id",
                 ),
             )
-        }
-
-        val groups = sharedDb { show.groups.toList() }
-
-        val items = when (viewGroup) {
-            null -> sharedDb {
-                val seasons = show.seasons
-
-                seasons.map {
-                    MediaListItem(
-                        href = "/season/${it.id}",
-                        title = it.title,
-                        thumbnail = { htmlClass, sizes ->
-                            +component(::ImageComponent) {
-                                this.htmlClass = htmlClass
-                                this.sizes = sizes
-                                this.src = it.poster
-                            }
-                        },
-                    )
-                }
-            }
-
-            else -> sharedDb {
-                val groups = viewGroup.groups.filter { !it.episodes.empty() }
-
-                groups.map {
-                    MediaListItem(
-                        href = "/group/${it.id}",
-                        title = it.title ?: "${it.id}",
-                        thumbnail = { htmlClass, sizes ->
-                            +component(::ImageComponent) {
-                                this.htmlClass = htmlClass
-                                this.sizes = sizes
-                            }
-                        }
-                    )
-                }
-            }
         }
 
         return bundle {

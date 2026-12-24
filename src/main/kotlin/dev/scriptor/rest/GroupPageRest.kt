@@ -1,12 +1,13 @@
 package dev.scriptor.rest
 
 import dev.scriptor.component.*
+import dev.scriptor.hash
+import dev.scriptor.model.show.Episode
 import dev.scriptor.model.show.Group
+import dev.scriptor.model.show.ParentGroup
+import dev.scriptor.model.show.Show
 import dev.scriptor.server.NotFoundSignal
-import dev.scriptor.server.jvm.annotation.Controller
-import dev.scriptor.server.jvm.annotation.Get
-import dev.scriptor.server.jvm.annotation.PathParameter
-import dev.scriptor.server.jvm.annotation.RequireAuth
+import dev.scriptor.server.jvm.annotation.*
 import dev.scriptor.server.result.Result
 import dev.scriptor.sharedDb
 import dev.scriptor.ui.bundle
@@ -21,16 +22,59 @@ import kotlin.uuid.Uuid
 @Controller("/group")
 class GroupPageRest {
 
-    @Get("/[id]", "text/html")
-    fun getGroupDetailPage(
-        @PathParameter id: Uuid,
-    ): Result {
-        val group = sharedDb { Group.findById(id) }
-            ?: throw NotFoundSignal()
+    @ETag("/[id]", weak = true)
+    fun getGroupDetailPageETag(@PathParameter id: Uuid): String {
+        lateinit var group: Group
+        lateinit var parent: ParentGroup
+        lateinit var show: Show
+        lateinit var episodes: List<Episode>
 
-        val show = sharedDb { group.parent.show }
-        val parent = sharedDb { group.parent }
-        val episodes = sharedDb { group.episodes.toList() }
+        sharedDb {
+            group = Group.findById(id)
+                ?: throw NotFoundSignal()
+
+            parent = group.parent
+            show = parent.show
+            episodes = group.episodes.toList()
+        }
+
+        return hash {
+            add("group")
+            add(group.id)
+            add(group.title)
+
+            add("parent")
+            add(parent.id)
+
+            add("show")
+            add(show.id)
+            add(show.title)
+
+            add("episodes")
+            for (episode in episodes) {
+                add(episode.id)
+                add(episode.title)
+                add(episode.description)
+                add(episode.still)
+            }
+        }
+    }
+
+    @Get("/[id]", "text/html")
+    fun getGroupDetailPage(@PathParameter id: Uuid): Result {
+        lateinit var group: Group
+        lateinit var parent: ParentGroup
+        lateinit var show: Show
+        lateinit var episodes: List<Episode>
+
+        sharedDb {
+            group = Group.findById(id)
+                ?: throw NotFoundSignal()
+
+            parent = group.parent
+            show = parent.show
+            episodes = group.episodes.toList()
+        }
 
         return bundle {
             html {

@@ -1,12 +1,10 @@
 package dev.scriptor.rest
 
+import dev.scriptor.*
 import dev.scriptor.component.ImageComponent
 import dev.scriptor.component.MediaListComponent
 import dev.scriptor.component.MediaListItem
 import dev.scriptor.component.MediaListMode
-import dev.scriptor.jsonArray
-import dev.scriptor.jsonObject
-import dev.scriptor.jsonOf
 import dev.scriptor.model.movie.Movie
 import dev.scriptor.model.movie.MovieTable
 import dev.scriptor.model.other.Other
@@ -15,17 +13,13 @@ import dev.scriptor.model.show.Show
 import dev.scriptor.model.show.ShowTable
 import dev.scriptor.model.user.User
 import dev.scriptor.server.*
-import dev.scriptor.server.jvm.annotation.Controller
-import dev.scriptor.server.jvm.annotation.Get
-import dev.scriptor.server.jvm.annotation.Handle
-import dev.scriptor.server.jvm.annotation.RequireAuth
+import dev.scriptor.server.jvm.annotation.*
 import dev.scriptor.server.request.OriginRequestTarget
 import dev.scriptor.server.request.Request
 import dev.scriptor.server.result.Result
 import dev.scriptor.server.result.StreamResult
 import dev.scriptor.server.result.StringResult
 import dev.scriptor.server.security.Principal
-import dev.scriptor.sharedDb
 import dev.scriptor.ui.Bundle
 import dev.scriptor.ui.bundle
 import dev.scriptor.ui.component
@@ -75,35 +69,95 @@ class DashboardRest {
         )
     }
 
-    @RequireAuth
-    @Get("/", "text/html")
+    @ETag("/", weak = true)
     context(principal: Principal)
-    fun getDashboardPage(): Result {
-        val movies = sharedDb {
-            Movie
+    fun getDashboardPageETag(): String {
+        lateinit var movies: List<Movie>
+        lateinit var shows: List<Show>
+        lateinit var others: List<Other>
+
+        val user = sharedDb {
+            movies = Movie
                 .all()
                 .orderBy(MovieTable.title to SortOrder.ASC)
                 .limit(4)
                 .toList()
-        }
 
-        val shows = sharedDb {
-            Show
+            shows = Show
                 .all()
                 .orderBy(ShowTable.title to SortOrder.ASC)
                 .limit(4)
                 .toList()
+
+            others =
+                Other
+                    .all()
+                    .orderBy(OtherTable.title to SortOrder.ASC)
+                    .limit(4)
+                    .toList()
+
+            User.findById(principal.id)
         }
 
-        val others = sharedDb {
-            Other
+        return hash {
+            add("dashboard")
+
+            add("movies")
+            for (movie in movies) {
+                add(movie.id)
+                add(movie.title)
+                add(movie.poster)
+            }
+
+            add("shows")
+            for (show in shows) {
+                add(show.id)
+                add(show.title)
+                add(show.poster)
+            }
+
+            add("others")
+            for (other in others) {
+                add(other.id)
+                add(other.title)
+            }
+
+            add("user")
+            add(user?.id)
+            add(user?.name)
+        }
+    }
+
+    @RequireAuth
+    @Get("/", "text/html")
+    context(principal: Principal)
+    fun getDashboardPage(): Result {
+        lateinit var movies: List<Movie>
+        lateinit var shows: List<Show>
+        lateinit var others: List<Other>
+
+        val user = sharedDb {
+            movies = Movie
                 .all()
-                .orderBy(OtherTable.title to SortOrder.ASC)
+                .orderBy(MovieTable.title to SortOrder.ASC)
                 .limit(4)
                 .toList()
-        }
 
-        val user = sharedDb { User.findById(principal.id) }
+            shows = Show
+                .all()
+                .orderBy(ShowTable.title to SortOrder.ASC)
+                .limit(4)
+                .toList()
+
+            others =
+                Other
+                    .all()
+                    .orderBy(OtherTable.title to SortOrder.ASC)
+                    .limit(4)
+                    .toList()
+
+            User.findById(principal.id)
+        }
 
         return bundle {
             html {
@@ -255,7 +309,7 @@ class DashboardRest {
             style {
                 globalStyle()
             }
-        }.nocache(signal.code, signal.text)
+        }.cache(signal.code, signal.text)
     }
 }
 
@@ -273,28 +327,16 @@ fun resource(name: String): Result {
     )
 }
 
-fun Bundle.cache(statusCode: Int = 200, statusText: String = "OK"): Result {
-    val headers = ParameterList(
-        "cache-control" to "public, max-age=86400, immutable",
-    )
-
-    return StringResult(
+fun Bundle.cache(statusCode: Int = 200, statusText: String = "OK"): Result =
+    StringResult(
         statusCode = statusCode,
         statusText = statusText,
         contentType = "text/html",
-        headers = headers,
+        headers = ParameterList(
+            "cache-control" to "private, no-cache",
+        ),
         value = toString(),
     )
-}
-
-fun Bundle.nocache(statusCode: Int = 200, statusText: String = "OK"): Result {
-    return StringResult(
-        statusCode = statusCode,
-        statusText = statusText,
-        contentType = "text/html",
-        value = toString(),
-    )
-}
 
 fun <T> CssBuilder<T>.globalStyle() {
     define(":root") {

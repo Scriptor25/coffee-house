@@ -2,12 +2,12 @@ package dev.scriptor.rest
 
 import dev.scriptor.component.HeaderComponent
 import dev.scriptor.component.ImageComponent
+import dev.scriptor.hash
 import dev.scriptor.model.show.Episode
+import dev.scriptor.model.show.Season
+import dev.scriptor.model.show.Show
 import dev.scriptor.server.NotFoundSignal
-import dev.scriptor.server.jvm.annotation.Controller
-import dev.scriptor.server.jvm.annotation.Get
-import dev.scriptor.server.jvm.annotation.PathParameter
-import dev.scriptor.server.jvm.annotation.RequireAuth
+import dev.scriptor.server.jvm.annotation.*
 import dev.scriptor.server.result.Result
 import dev.scriptor.sharedDb
 import dev.scriptor.ui.bundle
@@ -22,15 +22,50 @@ import kotlin.uuid.Uuid
 @Controller("/episode")
 class EpisodePageRest {
 
-    @Get("/[id]", "text/html")
-    fun getEpisodeDetailPage(
-        @PathParameter id: Uuid,
-    ): Result {
-        val episode = sharedDb { Episode.findById(id) }
-            ?: throw NotFoundSignal()
+    @ETag("/[id]", weak = true)
+    fun getEpisodeDetailPageETag(@PathParameter id: Uuid): String {
+        lateinit var episode: Episode
+        lateinit var season: Season
+        lateinit var show: Show
 
-        val season = sharedDb { episode.season }
-        val show = sharedDb { season.show }
+        sharedDb {
+            episode = Episode.findById(id)
+                ?: throw NotFoundSignal()
+
+            season = episode.season
+            show = season.show
+        }
+
+        return hash {
+            add("episode")
+            add(episode.id)
+            add(episode.title)
+            add(episode.description)
+            add(episode.still)
+
+            add("season")
+            add(season.id)
+            add(season.title)
+
+            add("show")
+            add(show.id)
+            add(show.title)
+        }
+    }
+
+    @Get("/[id]", "text/html")
+    fun getEpisodeDetailPage(@PathParameter id: Uuid): Result {
+        lateinit var episode: Episode
+        lateinit var season: Season
+        lateinit var show: Show
+
+        sharedDb {
+            episode = Episode.findById(id)
+                ?: throw NotFoundSignal()
+
+            season = episode.season
+            show = season.show
+        }
 
         return bundle {
             html {

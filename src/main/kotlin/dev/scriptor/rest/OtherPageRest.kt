@@ -4,6 +4,7 @@ import dev.scriptor.component.HeaderComponent
 import dev.scriptor.component.MediaListComponent
 import dev.scriptor.component.MediaListItem
 import dev.scriptor.component.MediaListMode
+import dev.scriptor.hash
 import dev.scriptor.model.other.Other
 import dev.scriptor.model.other.OtherTable
 import dev.scriptor.search.MediaType
@@ -26,11 +27,51 @@ import kotlin.uuid.Uuid
 @Controller("/other")
 class OtherPageRest {
 
+    @ETag("/", weak = true)
+    context(searchIndex: SearchIndex)
+    fun getOtherListPageETag(@QueryParameter query: String? = null): String? {
+        val decoded = query?.let { URLDecoder.decode(it, Charsets.UTF_8).trim() }
+        if (decoded != null && decoded.isEmpty())
+            return null
+
+        val others = when (decoded) {
+            null -> sharedDb {
+                Other
+                    .all()
+                    .orderBy(OtherTable.title to SortOrder.ASC)
+                    .toList()
+            }
+
+            else -> {
+                val ids = searchIndex
+                    .search(decoded, MediaType.OTHER)
+                    .map { it.id }
+
+                sharedDb {
+                    val entities = Other
+                        .forIds(ids)
+                        .associateBy { it.id.value }
+
+                    ids.mapNotNull { entities[it] }
+                }
+            }
+        }
+
+        return hash {
+            add("query")
+            add(decoded)
+
+            add("others")
+            for (other in others) {
+                add(other.id)
+                add(other.title)
+            }
+        }
+    }
+
     @Get("/", "text/html")
     context(searchIndex: SearchIndex)
-    fun getOtherListPage(
-        @QueryParameter query: String? = null,
-    ): dev.scriptor.server.result.Result {
+    fun getOtherListPage(@QueryParameter query: String? = null): Result {
         val decoded = query?.let { URLDecoder.decode(it, Charsets.UTF_8).trim() }
         if (decoded != null && decoded.isEmpty())
             throw PermanentRedirectSignal(ParameterList("location" to "/other"))
@@ -111,10 +152,20 @@ class OtherPageRest {
         }.cache()
     }
 
+    @ETag("/[id]", weak = true)
+    fun getOtherDetailPageETag(@PathParameter id: Uuid): String {
+        val other = sharedDb { Other.findById(id) }
+            ?: throw NotFoundSignal()
+
+        return hash {
+            add("other")
+            add(other.id)
+            add(other.title)
+        }
+    }
+
     @Get("/[id]", "text/html")
-    fun getOtherDetailPage(
-        @PathParameter id: Uuid,
-    ): Result {
+    fun getOtherDetailPage(@PathParameter id: Uuid): Result {
         val other = sharedDb { Other.findById(id) }
             ?: throw NotFoundSignal()
 

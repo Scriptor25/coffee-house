@@ -1,6 +1,7 @@
 package dev.scriptor.rest
 
 import dev.scriptor.component.HeaderComponent
+import dev.scriptor.hash
 import dev.scriptor.model.user.User
 import dev.scriptor.model.user.UserRole
 import dev.scriptor.model.user.UserTable
@@ -22,6 +23,19 @@ import kotlin.uuid.Uuid
 @RequireRole(UserRole.ADMIN)
 @Controller("/user")
 class UserPageRest {
+
+    @ETag("/", weak = true)
+    fun getUserListPageETag(): String {
+        val users = sharedDb { User.all().toList() }
+
+        return hash {
+            add("users")
+            for (user in users) {
+                add(user.id)
+                add(user.name)
+            }
+        }
+    }
 
     @Get("/", "text/html")
     fun getUserListPage(): Result {
@@ -212,6 +226,18 @@ class UserPageRest {
         return FoundSignal(
             headers = ParameterList("location" to "/user"),
         ).generate()
+    }
+
+    @ETag("/delete/[id]", weak = true)
+    fun getUserDeletePageETag(@PathParameter id: Uuid): String {
+        val user = sharedDb { User.findById(id) }
+            ?: throw NotFoundSignal()
+
+        return hash {
+            add("user")
+            add(user.id)
+            add(user.name)
+        }
     }
 
     @Get("/delete/[id]", "text/html")

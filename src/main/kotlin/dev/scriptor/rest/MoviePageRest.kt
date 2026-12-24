@@ -1,6 +1,7 @@
 package dev.scriptor.rest
 
 import dev.scriptor.component.*
+import dev.scriptor.hash
 import dev.scriptor.model.movie.Movie
 import dev.scriptor.model.movie.MovieTable
 import dev.scriptor.search.MediaType
@@ -24,11 +25,52 @@ import kotlin.uuid.Uuid
 @Controller("/movie")
 class MoviePageRest {
 
+    @ETag("/", weak = true)
+    context(searchIndex: SearchIndex)
+    fun getMovieListPageETag(@QueryParameter query: String? = null): String? {
+        val decoded = query?.let { URLDecoder.decode(it, Charsets.UTF_8).trim() }
+        if (decoded != null && decoded.isEmpty())
+            return null
+
+        val movies = when (decoded) {
+            null -> sharedDb {
+                Movie
+                    .all()
+                    .orderBy(MovieTable.title to SortOrder.ASC)
+                    .toList()
+            }
+
+            else -> {
+                val ids = searchIndex
+                    .search(decoded, MediaType.MOVIE)
+                    .map { it.id }
+
+                sharedDb {
+                    val entities = Movie
+                        .forIds(ids)
+                        .associateBy { it.id.value }
+
+                    ids.mapNotNull { entities[it] }
+                }
+            }
+        }
+
+        return hash {
+            add("query")
+            add(decoded)
+
+            add("movies")
+            for (movie in movies) {
+                add(movie.id)
+                add(movie.title)
+                add(movie.poster)
+            }
+        }
+    }
+
     @Get("/", "text/html")
     context(searchIndex: SearchIndex)
-    fun getMovieListPage(
-        @QueryParameter query: String? = null,
-    ): dev.scriptor.server.result.Result {
+    fun getMovieListPage(@QueryParameter query: String? = null): Result {
         val decoded = query?.let { URLDecoder.decode(it, Charsets.UTF_8).trim() }
         if (decoded != null && decoded.isEmpty())
             throw PermanentRedirectSignal(ParameterList("location" to "/movie"))
@@ -116,15 +158,49 @@ class MoviePageRest {
         }.cache()
     }
 
-    @Get("/[id]", "text/html")
-    fun getMovieDetailPage(
-        @PathParameter id: Uuid,
-    ): Result {
-        val movie = sharedDb { Movie.findById(id) }
-            ?: throw NotFoundSignal()
+    @ETag("/[id]", weak = true)
+    fun getMovieDetailPageETag(@PathParameter id: Uuid): String {
+        lateinit var movie: Movie
+        var hasItems = false
+        var hasExtra = false
 
-        val hasItems = sharedDb { movie.items.isNotEmpty() }
-        val hasExtra = sharedDb { movie.extra.isNotEmpty() }
+        sharedDb {
+            movie = Movie.findById(id)
+                ?: throw NotFoundSignal()
+
+            hasItems = movie.items.isNotEmpty()
+            hasExtra = movie.extra.isNotEmpty()
+        }
+
+        return hash {
+            add("movie")
+            add(movie.id)
+            add(movie.title)
+            add(movie.description)
+            add(movie.backdrop)
+            add(movie.poster)
+
+            add("items")
+            add(hasItems)
+
+            add("extra")
+            add(hasExtra)
+        }
+    }
+
+    @Get("/[id]", "text/html")
+    fun getMovieDetailPage(@PathParameter id: Uuid): Result {
+        lateinit var movie: Movie
+        var hasItems = false
+        var hasExtra = false
+
+        sharedDb {
+            movie = Movie.findById(id)
+                ?: throw NotFoundSignal()
+
+            hasItems = movie.items.isNotEmpty()
+            hasExtra = movie.extra.isNotEmpty()
+        }
 
         return bundle {
             html {
