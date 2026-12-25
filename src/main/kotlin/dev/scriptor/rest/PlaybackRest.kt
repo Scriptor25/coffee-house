@@ -23,13 +23,14 @@ import dev.scriptor.sharedDb
 import java.nio.channels.FileChannel
 import java.nio.file.Path
 import java.util.logging.Logger
+import kotlin.uuid.Uuid
 
 @Controller("/resource/playback")
 class PlaybackRest {
 
     context(context: PlaybackContext)
-    private fun item(token: String, index: Int): Media {
-        val playback = context.getPlayback(token)
+    private fun item(id: Uuid, index: Int): Media {
+        val playback = context.getPlayback(id)
             ?: throw NotFoundSignal()
 
         val media = sharedDb { playback.media.toList() }
@@ -73,7 +74,7 @@ class PlaybackRest {
     @RequireAuth
     @Post("/", "application/json", "text/plain")
     context(principal: Principal, context: PlaybackContext)
-    fun createPlayback(@Body body: CreatePlaybackBody): String {
+    fun createPlayback(@Body body: CreatePlaybackBody): Uuid {
         return context.createPlayback(
             principal.id,
             body.name,
@@ -81,13 +82,13 @@ class PlaybackRest {
         )
     }
 
-    @Get("/[token]/playlist.m3u8", "application/x-mpegurl")
+    @Get("/[id]/playlist.m3u8", "application/x-mpegurl")
     context(context: PlaybackContext)
     fun getPlaylist(
-        @PathParameter token: String,
+        @PathParameter id: Uuid,
         @QueryParameter direct: Boolean = false,
     ): String {
-        val playback = context.getPlayback(token)
+        val playback = context.getPlayback(id)
             ?: throw NotFoundSignal()
 
         val items = sharedDb {
@@ -110,29 +111,29 @@ class PlaybackRest {
         return "#EXTM3U\r\n#PLAYLIST:${playback.name}\r\n${lines.joinToString("\r\n")}"
     }
 
-    @Get("/[token]/[index]", "video/*")
+    @Get("/[id]/[index]", "video/*")
     context(_: PlaybackContext)
     fun getStream(
-        @PathParameter token: String,
+        @PathParameter id: Uuid,
         @PathParameter index: Int,
         @Header range: RangeHeader? = null,
     ): Result {
-        val item = item(token, index)
+        val item = item(id, index)
 
         return stream(range, item.path)
     }
 
-    @Get("/[token]/[index]/master.m3u8", "application/vnd.apple.mpegurl")
+    @Get("/[id]/[index]/master.m3u8", "application/vnd.apple.mpegurl")
     context(
         _: Logger,
         _: PlaybackContext,
         transcoding: TranscodingManager,
     )
     fun getMaster(
-        @PathParameter token: String,
+        @PathParameter id: Uuid,
         @PathParameter index: Int,
     ): String {
-        val item = item(token, index)
+        val item = item(id, index)
 
         val task = transcoding.task(item)
         val playlist = task.master()
@@ -151,18 +152,18 @@ class PlaybackRest {
         return extended.serialize()
     }
 
-    @Get("/[token]/[index]/[name]/index.m3u8", "application/vnd.apple.mpegurl")
+    @Get("/[id]/[index]/[name]/index.m3u8", "application/vnd.apple.mpegurl")
     context(
         _: Logger,
         _: PlaybackContext,
         transcoding: TranscodingManager,
     )
     fun getIndex(
-        @PathParameter token: String,
+        @PathParameter id: Uuid,
         @PathParameter index: Int,
         @PathParameter name: String,
     ): String {
-        val item = item(token, index)
+        val item = item(id, index)
 
         val task = transcoding.task(item)
         val playlist = task.index(name)
@@ -171,20 +172,20 @@ class PlaybackRest {
         return playlist.serialize()
     }
 
-    @Get("/[token]/[index]/[name]/[segment].mp4", "video/mp4")
+    @Get("/[id]/[index]/[name]/[segment].mp4", "video/mp4")
     context(
         _: Logger,
         _: PlaybackContext,
         transcoding: TranscodingManager,
     )
     fun getSegment(
-        @PathParameter token: String,
+        @PathParameter id: Uuid,
         @PathParameter index: Int,
         @PathParameter name: String,
         @PathParameter segment: String,
         @Header range: RangeHeader? = null,
     ): Result {
-        val item = item(token, index)
+        val item = item(id, index)
 
         val task = transcoding.task(item)
         val path = task.segment(name, segment)
@@ -193,13 +194,13 @@ class PlaybackRest {
         return stream(range, path)
     }
 
-    @Get("/[token]/[index]/chapters.json", "application/json")
+    @Get("/[id]/[index]/chapters.json", "application/json")
     context(_: PlaybackContext)
     fun getChapters(
-        @PathParameter token: String,
+        @PathParameter id: Uuid,
         @PathParameter index: Int,
     ): JsonArrayNode {
-        val item = item(token, index)
+        val item = item(id, index)
 
         val chapters = sharedDb { item.chapters.toList() }
 

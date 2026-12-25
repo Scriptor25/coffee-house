@@ -36,7 +36,7 @@ class MovieRest {
 
     @Post("/[id]/playback", "*/*", "text/plain")
     context(principal: Principal, context: PlaybackContext)
-    fun createMoviePlayback(@PathParameter id: Uuid): String {
+    fun createMoviePlayback(@PathParameter id: Uuid): Uuid {
         val movie = sharedDb { Movie.findById(id) }
             ?: throw NotFoundSignal()
 
@@ -51,7 +51,7 @@ class MovieRest {
 
     @Post("/[id]/playback/extra", "*/*", "text/plain")
     context(principal: Principal, context: PlaybackContext)
-    fun createMoviePlaybackExtra(@PathParameter id: Uuid): String {
+    fun createMoviePlaybackExtra(@PathParameter id: Uuid): Uuid {
         val movie = sharedDb { Movie.findById(id) }
             ?: throw NotFoundSignal()
 

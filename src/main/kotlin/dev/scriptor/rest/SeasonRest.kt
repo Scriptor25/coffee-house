@@ -39,7 +39,7 @@ class SeasonRest {
 
     @Post("/[id]/playback", "*/*", "text/plain")
     context(principal: Principal, context: PlaybackContext)
-    fun createSeasonPlayback(@PathParameter id: Uuid): String {
+    fun createSeasonPlayback(@PathParameter id: Uuid): Uuid {
         val season = sharedDb { Season.findById(id) }
             ?: throw NotFoundSignal()
 

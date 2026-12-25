@@ -21,7 +21,7 @@ class EpisodeRest {
 
     @Post("/[id]/playback", "*/*", "text/plain")
     context(principal: Principal, context: PlaybackContext)
-    fun createEpisodePlayback(@PathParameter id: Uuid): String {
+    fun createEpisodePlayback(@PathParameter id: Uuid): Uuid {
         val episode = sharedDb { Episode.findById(id) }
             ?: throw NotFoundSignal()
 

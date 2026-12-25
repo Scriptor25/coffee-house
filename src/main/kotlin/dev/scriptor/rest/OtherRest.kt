@@ -36,7 +36,7 @@ class OtherRest {
 
     @Post("/[id]/playback", "*/*", "text/plain")
     context(principal: Principal, context: PlaybackContext)
-    fun createOtherPlayback(@PathParameter id: Uuid): String {
+    fun createOtherPlayback(@PathParameter id: Uuid): Uuid {
         val other = sharedDb { Other.findById(id) }
             ?: throw NotFoundSignal()
 

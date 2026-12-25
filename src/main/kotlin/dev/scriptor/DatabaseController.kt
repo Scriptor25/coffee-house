@@ -4,6 +4,7 @@ import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.Future
 import java.util.concurrent.LinkedBlockingQueue
 
@@ -66,9 +67,17 @@ class DatabaseController {
 }
 
 fun <T> localDb(block: JdbcTransaction.() -> T): T {
-    return DatabaseController.local.submit(block).get()
+    try {
+        return DatabaseController.local.submit(block).get()
+    } catch (e: ExecutionException) {
+        throw e.cause ?: e
+    }
 }
 
 fun <T> sharedDb(block: JdbcTransaction.() -> T): T {
-    return DatabaseController.shared.submit(block).get()
+    try {
+        return DatabaseController.shared.submit(block).get()
+    } catch (e: ExecutionException) {
+        throw e.cause ?: e
+    }
 }

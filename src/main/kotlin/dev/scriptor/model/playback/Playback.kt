@@ -10,20 +10,18 @@ import dev.scriptor.model.user.UserTable
 import org.jetbrains.exposed.v1.core.ReferenceOption
 import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.core.dao.id.EntityID
-import org.jetbrains.exposed.v1.core.dao.id.IdTable
+import org.jetbrains.exposed.v1.core.dao.id.UuidTable
 import org.jetbrains.exposed.v1.core.eq
-import org.jetbrains.exposed.v1.dao.Entity
-import org.jetbrains.exposed.v1.dao.EntityClass
+import org.jetbrains.exposed.v1.dao.UuidEntity
+import org.jetbrains.exposed.v1.dao.UuidEntityClass
 import org.jetbrains.exposed.v1.jdbc.selectAll
+import kotlin.uuid.Uuid
 
-object PlaybackTable : IdTable<String>("playback") {
-    val token = text("token")
+object PlaybackTable : UuidTable("playback") {
     val user = reference("user_id", UserTable, onDelete = ReferenceOption.CASCADE).nullable()
     val name = text("name")
     val createdAt = instant("created_at")
     val expiresAt = instant("expires_at")
-
-    override val id = token.entityId()
 }
 
 object PlaybackMediaTable : Table("playback_media") {
@@ -36,15 +34,12 @@ object PlaybackMediaTable : Table("playback_media") {
 }
 
 @JsonSerializable
-class Playback(id: EntityID<String>) : Entity<String>(id) {
-    companion object : EntityClass<String, Playback>(PlaybackTable)
+class Playback(id: EntityID<Uuid>) : UuidEntity(id) {
+    companion object : UuidEntityClass<Playback>(PlaybackTable)
 
     @JsonProperty("id")
     val jsonId
         get() = id.value
-
-    @JsonProperty
-    val token by PlaybackTable.token
 
     @JsonProperty
     var user by User optionalReferencedOn PlaybackTable.user
@@ -75,6 +70,6 @@ class Playback(id: EntityID<String>) : Entity<String>(id) {
             }
 
     override fun toString(): String {
-        return "Playback(token=$token, user=${user?.id}, name=$name, createdAt=$createdAt, expiresAt=$expiresAt)"
+        return "Playback(id=$id, user=${user?.id}, name=$name, createdAt=$createdAt, expiresAt=$expiresAt)"
     }
 }

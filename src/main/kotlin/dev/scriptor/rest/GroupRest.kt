@@ -16,7 +16,7 @@ class GroupRest {
 
     @Post("/[id]/playback", "*/*", "text/plain")
     context(principal: Principal, context: PlaybackContext)
-    fun createGroupPlayback(@PathParameter id: Uuid): String {
+    fun createGroupPlayback(@PathParameter id: Uuid): Uuid {
         val group = sharedDb { Group.findById(id) }
             ?: throw NotFoundSignal()
 
