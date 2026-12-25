@@ -7,11 +7,12 @@ import dev.scriptor.model.ffmpeg.ImplementationName
 sealed interface SubtitleEncoder : Encoder {
 
     companion object {
-        fun find(id: ImplementationName): SubtitleEncoder? = when (id) {
-            WebVtt.id -> WebVtt
+        fun find(id: ImplementationName): SubtitleEncoder? =
+            when (id) {
+                WebVtt.id -> WebVtt
 
-            else -> null
-        }
+                else -> null
+            }
     }
 
     operator fun invoke(index: Int): List<String>

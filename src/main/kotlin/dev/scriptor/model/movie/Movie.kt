@@ -61,14 +61,14 @@ class Movie(id: EntityID<Uuid>) : UuidEntity(id) {
     val items
         get() = MovieMediaTable
             .selectAll()
-            .where { (MovieMediaTable.movie eq id) and (MovieMediaTable.extra eq false) }
+            .where((MovieMediaTable.movie eq id) and (MovieMediaTable.extra eq false))
             .map { row -> Media[row[MovieMediaTable.media]] }
 
     @JsonProperty
     val extra
         get() = MovieMediaTable
             .selectAll()
-            .where { (MovieMediaTable.movie eq id) and (MovieMediaTable.extra eq true) }
+            .where((MovieMediaTable.movie eq id) and (MovieMediaTable.extra eq true))
             .map { row -> Media[row[MovieMediaTable.media]] }
 
     override fun toString(): String {

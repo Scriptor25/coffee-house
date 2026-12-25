@@ -1,6 +1,10 @@
 package dev.scriptor
 
+import dev.scriptor.decoding.AudioDecoding
+import dev.scriptor.decoding.SubtitleDecoding
+import dev.scriptor.decoding.VideoDecoding
 import dev.scriptor.model.ffmpeg.Device
+import dev.scriptor.output.Output
 import dev.scriptor.pipeline.AudioPipeline
 import dev.scriptor.pipeline.SubtitlePipeline
 import dev.scriptor.pipeline.VideoPipeline
@@ -41,9 +45,9 @@ class CommandBuilder(
         val devices: Set<Device> =
             buildSet {
                 val normalVideoSources = outputs
-                    .filterIsInstance<VideoOutput>()
-                    .filterNot(VideoOutput::attachedPic)
-                    .map(VideoOutput::source)
+                    .filterIsInstance<Output.Video>()
+                    .filterNot(Output.Video::attachedPic)
+                    .map(Output.Video::source)
                     .toSet()
                 val normalVideoPipelines = videoPipelines
                     .filterKeys { it in normalVideoSources }
@@ -66,9 +70,9 @@ class CommandBuilder(
     private fun buildDecode(): List<String> = when {
         enable -> buildList {
             val videoSources = outputs
-                .filterIsInstance<VideoOutput>()
-                .filterNot(VideoOutput::attachedPic)
-                .map(VideoOutput::source)
+                .filterIsInstance<Output.Video>()
+                .filterNot(Output.Video::attachedPic)
+                .map(Output.Video::source)
                 .distinct()
 
             for (source in videoSources) {
@@ -77,8 +81,8 @@ class CommandBuilder(
             }
 
             val audioSources = outputs
-                .filterIsInstance<AudioOutput>()
-                .map(AudioOutput::source)
+                .filterIsInstance<Output.Audio>()
+                .map(Output.Audio::source)
                 .distinct()
 
             for (source in audioSources) {
@@ -87,8 +91,8 @@ class CommandBuilder(
             }
 
             val subtitleSources = outputs
-                .filterIsInstance<SubtitleOutput>()
-                .map(SubtitleOutput::source)
+                .filterIsInstance<Output.Subtitle>()
+                .map(Output.Subtitle::source)
                 .distinct()
 
             for (source in subtitleSources) {
@@ -101,7 +105,7 @@ class CommandBuilder(
     }
 
     private fun buildFilter(): List<String> {
-        val video = outputs.filterIsInstance<VideoOutput>()
+        val video = outputs.filterIsInstance<Output.Video>()
         val filters = mutableListOf<String>()
 
         if (video.isEmpty()) {
@@ -175,19 +179,19 @@ class CommandBuilder(
 
         for (output in outputs) {
             this += when (output) {
-                is VideoOutput -> listOf(
+                is Output.Video -> listOf(
                     "-map", when {
                         enable or output.attachedPic -> "[s${filtered++}]"
                         else -> "0:${output.source}"
                     }
                 )
 
-                is AudioOutput -> listOf("-map", "0:${output.source}")
-                is SubtitleOutput -> listOf("-map", "0:${output.source}")
+                is Output.Audio -> listOf("-map", "0:${output.source}")
+                is Output.Subtitle -> listOf("-map", "0:${output.source}")
             }
         }
 
-        if (outputs.none { it is VideoOutput }) {
+        if (outputs.none { it is Output.Video }) {
             this += listOf("-map", "[black]")
         }
     }
@@ -197,36 +201,33 @@ class CommandBuilder(
 
         for ((index, output) in outputs.withIndex()) {
             this += when (output) {
-                is VideoOutput -> {
-                    val v = videoIndex++
+                is Output.Video -> {
+                    val videoIndex = videoIndex++
 
                     when {
-                        output.attachedPic -> buildSyntheticEncode(v)
+                        output.attachedPic -> buildSyntheticEncode(videoIndex)
                         else -> buildVideoEncode(index, output)
                     }
                 }
 
-                is AudioOutput -> buildAudioEncode(index, output)
-                is SubtitleOutput -> buildSubtitleEncode(index, output)
+                is Output.Audio -> buildAudioEncode(index, output)
+                is Output.Subtitle -> buildSubtitleEncode(index, output)
             }
         }
 
-        if (outputs.none { it is VideoOutput }) {
+        if (outputs.none { it is Output.Video }) {
             this += buildSyntheticEncode(videoIndex)
         }
     }
 
-    private fun buildSyntheticEncode(index: Int): List<String> = listOf(
-        "-c:v:$index", "libx264",
-        "-preset:v:$index", "veryfast",
-        "-tune:v:$index", "stillimage",
-        "-pix_fmt:v:$index", "yuv420p",
+    private fun buildSyntheticEncode(videoIndex: Int): List<String> = listOf(
+        "-c:v:$videoIndex", "libx264",
+        "-preset:v:$videoIndex", "veryfast",
+        "-tune:v:$videoIndex", "stillimage",
+        "-pix_fmt:v:$videoIndex", "yuv420p",
     )
 
-    private fun buildVideoEncode(index: Int, output: VideoOutput): List<String> {
-        if (output.attachedPic)
-            return buildSyntheticEncode(index)
-
+    private fun buildVideoEncode(index: Int, output: Output.Video): List<String> {
         val videoPipeline = videoPipelines.getValue(output.source)
 
         val extra = when (strategy) {
@@ -237,13 +238,13 @@ class CommandBuilder(
         return output.encoding(index, videoPipeline.encode.encoder) + extra
     }
 
-    private fun buildAudioEncode(index: Int, output: AudioOutput): List<String> {
+    private fun buildAudioEncode(index: Int, output: Output.Audio): List<String> {
         val audioPipeline = audioPipelines.getValue(output.source)
 
         return output.encoding(index, audioPipeline.encode.encoder)
     }
 
-    private fun buildSubtitleEncode(index: Int, output: SubtitleOutput): List<String> {
+    private fun buildSubtitleEncode(index: Int, output: Output.Subtitle): List<String> {
         val subtitlePipeline = subtitlePipelines.getValue(output.source)
 
         return output.encoding(index, subtitlePipeline.encode.encoder)
@@ -254,12 +255,12 @@ class CommandBuilder(
         var audio = 0
         var subtitle = 0
 
-        val hasVideo = outputs.any { it is VideoOutput }
-        val hasAudio = outputs.any { it is AudioOutput }
-        val hasSubtitles = outputs.any { it is SubtitleOutput }
+        val hasVideo = outputs.any { it is Output.Video }
+        val hasAudio = outputs.any { it is Output.Audio }
+        val hasSubtitles = outputs.any { it is Output.Subtitle }
 
         val hasDefaultAudio = outputs
-            .filterIsInstance<AudioOutput>()
+            .filterIsInstance<Output.Audio>()
             .any { it.default }
 
         return buildList {
@@ -274,14 +275,14 @@ class CommandBuilder(
 
             for (output in outputs) {
                 val segments = when (output) {
-                    is VideoOutput -> listOfNotNull(
+                    is Output.Video -> listOfNotNull(
                         "v:${video++}",
                         if (hasAudio) "agroup:audio" else null,
                         if (hasSubtitles) "sgroup:subtitles" else null,
                         "name:${output.name}",
                     )
 
-                    is AudioOutput -> listOfNotNull(
+                    is Output.Audio -> listOfNotNull(
                         "a:${audio++}",
                         "agroup:audio",
                         if (output.language != null) "language:${output.language}" else null,
@@ -289,7 +290,7 @@ class CommandBuilder(
                         "default:${if (output.default || (!hasDefaultAudio && audio == 1)) "yes" else "no"}",
                     )
 
-                    is SubtitleOutput -> listOfNotNull(
+                    is Output.Subtitle -> listOfNotNull(
                         "s:${subtitle++}",
                         "sgroup:subtitles",
                         if (output.language != null) "language:${output.language}" else null,

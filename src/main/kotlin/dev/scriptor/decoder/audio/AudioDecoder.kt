@@ -7,9 +7,10 @@ import dev.scriptor.model.ffmpeg.ImplementationName
 sealed interface AudioDecoder : Decoder {
 
     companion object {
-        fun find(id: ImplementationName): AudioDecoder? = when (id) {
-            else -> null
-        }
+        fun find(id: ImplementationName): AudioDecoder? =
+            when (id) {
+                else -> null
+            }
     }
 
     operator fun invoke(source: Int): List<String>

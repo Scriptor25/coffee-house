@@ -8,11 +8,11 @@ import org.jetbrains.exposed.v1.dao.UuidEntity
 import org.jetbrains.exposed.v1.dao.UuidEntityClass
 import kotlin.uuid.Uuid
 
-enum class TranscodingState {
-    CREATED,
-    PROCESSING,
-    FINISHED,
-    FAILED,
+enum class TranscodingState(val active: Boolean) {
+    CREATED(true),
+    PROCESSING(true),
+    FINISHED(false),
+    FAILED(false),
 }
 
 object TranscodingTable : UuidTable("transcoding") {

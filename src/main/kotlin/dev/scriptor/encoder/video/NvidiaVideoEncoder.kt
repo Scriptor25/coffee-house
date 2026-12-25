@@ -1,39 +1,28 @@
 package dev.scriptor.encoder.video
 
-import dev.scriptor.Profile
 import dev.scriptor.model.ffmpeg.CodecId
 import dev.scriptor.model.ffmpeg.ImplementationName
+import dev.scriptor.transcode.Profile
 
 sealed interface NvidiaVideoEncoder : VideoEncoder {
 
     companion object {
-        fun find(id: ImplementationName): NvidiaVideoEncoder? = when (id) {
-            AV1.id -> AV1
-            H264.id -> H264
-            HEVC.id -> HEVC
+        fun find(id: ImplementationName): NvidiaVideoEncoder? =
+            when (id) {
+                AV1.id -> AV1
+                H264.id -> H264
+                HEVC.id -> HEVC
 
-            else -> null
-        }
+                else -> null
+            }
     }
 
-    fun preset(profile: Profile): String = when (profile) {
-        Profile.ARCHIVAL -> "p7"
-        Profile.HIGH -> "p6"
-        Profile.MEDIUM -> "p5"
-        Profile.LOW -> "p3"
-        Profile.POTATO -> "p1"
-    }
-
-    data object AV1 : NvidiaVideoEncoder {
-
-        override val id = ImplementationName("av1_nvenc")
-        override val codec = CodecId("av1")
-
-        override fun invoke(
-            index: Int,
-            profile: Profile,
-            bitrate: Long
-        ): List<String> = listOf(
+    override fun invoke(
+        index: Int,
+        profile: Profile,
+        bitrate: Long,
+    ): List<String> =
+        listOf(
             "-preset:$index", preset(profile),
             "-rc:$index", "vbr",
             "-cq:$index", cq(profile).toString(),
@@ -42,13 +31,30 @@ sealed interface NvidiaVideoEncoder : VideoEncoder {
             "-bufsize:$index", (bitrate * 2).toString(),
         )
 
-        private fun cq(profile: Profile): Int = when (profile) {
-            Profile.ARCHIVAL -> 18
-            Profile.HIGH -> 25
-            Profile.MEDIUM -> 30
-            Profile.LOW -> 35
-            Profile.POTATO -> 40
+    fun preset(profile: Profile): String =
+        when (profile) {
+            Profile.ARCHIVAL -> "p7"
+            Profile.HIGH -> "p6"
+            Profile.MEDIUM -> "p5"
+            Profile.LOW -> "p3"
+            Profile.POTATO -> "p1"
         }
+
+    fun cq(profile: Profile): Int
+
+    data object AV1 : NvidiaVideoEncoder {
+
+        override val id = ImplementationName("av1_nvenc")
+        override val codec = CodecId("av1")
+
+        override fun cq(profile: Profile): Int =
+            when (profile) {
+                Profile.ARCHIVAL -> 18
+                Profile.HIGH -> 25
+                Profile.MEDIUM -> 30
+                Profile.LOW -> 35
+                Profile.POTATO -> 40
+            }
     }
 
     data object H264 : NvidiaVideoEncoder {
@@ -56,26 +62,14 @@ sealed interface NvidiaVideoEncoder : VideoEncoder {
         override val id = ImplementationName("h264_nvenc")
         override val codec = CodecId("h264")
 
-        override fun invoke(
-            index: Int,
-            profile: Profile,
-            bitrate: Long
-        ): List<String> = listOf(
-            "-preset:$index", preset(profile),
-            "-rc:$index", "vbr",
-            "-cq:$index", cq(profile).toString(),
-            "-b:$index", bitrate.toString(),
-            "-maxrate:$index", bitrate.toString(),
-            "-bufsize:$index", (bitrate * 2).toString(),
-        )
-
-        private fun cq(profile: Profile): Int = when (profile) {
-            Profile.ARCHIVAL -> 18
-            Profile.HIGH -> 20
-            Profile.MEDIUM -> 22
-            Profile.LOW -> 24
-            Profile.POTATO -> 26
-        }
+        override fun cq(profile: Profile): Int =
+            when (profile) {
+                Profile.ARCHIVAL -> 18
+                Profile.HIGH -> 20
+                Profile.MEDIUM -> 22
+                Profile.LOW -> 24
+                Profile.POTATO -> 26
+            }
     }
 
     data object HEVC : NvidiaVideoEncoder {
@@ -83,25 +77,13 @@ sealed interface NvidiaVideoEncoder : VideoEncoder {
         override val id = ImplementationName("hevc_nvenc")
         override val codec = CodecId("hevc")
 
-        override fun invoke(
-            index: Int,
-            profile: Profile,
-            bitrate: Long
-        ): List<String> = listOf(
-            "-preset:$index", preset(profile),
-            "-rc:$index", "vbr",
-            "-cq:$index", cq(profile).toString(),
-            "-b:$index", bitrate.toString(),
-            "-maxrate:$index", bitrate.toString(),
-            "-bufsize:$index", (bitrate * 2).toString(),
-        )
-
-        private fun cq(profile: Profile): Int = when (profile) {
-            Profile.ARCHIVAL -> 22
-            Profile.HIGH -> 24
-            Profile.MEDIUM -> 26
-            Profile.LOW -> 28
-            Profile.POTATO -> 30
-        }
+        override fun cq(profile: Profile): Int =
+            when (profile) {
+                Profile.ARCHIVAL -> 22
+                Profile.HIGH -> 24
+                Profile.MEDIUM -> 26
+                Profile.LOW -> 28
+                Profile.POTATO -> 30
+            }
     }
 }

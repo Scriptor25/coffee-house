@@ -32,14 +32,11 @@ class PlaybackRest {
         val playback = context.getPlayback(token)
             ?: throw NotFoundSignal()
 
-        val items = sharedDb { playback.items }
-        if (index !in items.indices) {
+        val media = sharedDb { playback.media.toList() }
+        if (index !in media.indices)
             throw NotFoundSignal()
-        }
 
-        return sharedDb {
-            Media.findById(items[index].id)
-        } ?: throw NotFoundSignal()
+        return media[index]
     }
 
     private fun stream(range: RangeHeader?, path: Path): Result {
@@ -77,9 +74,11 @@ class PlaybackRest {
     @Post("/", "application/json", "text/plain")
     context(principal: Principal, context: PlaybackContext)
     fun createPlayback(@Body body: CreatePlaybackBody): String {
-        val id = principal.id
-
-        return context.createPlayback(id, body.name, body.items)
+        return context.createPlayback(
+            principal.id,
+            body.name,
+            body.items,
+        )
     }
 
     @Get("/[token]/playlist.m3u8", "application/x-mpegurl")
@@ -95,7 +94,7 @@ class PlaybackRest {
             playback.items.mapNotNull {
                 when (val value = Media.findById(it.id)) {
                     null -> null
-                    else -> value to it.title
+                    else -> value to (it.title ?: value.title)
                 }
             }
         }

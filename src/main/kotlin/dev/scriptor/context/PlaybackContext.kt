@@ -41,8 +41,7 @@ class PlaybackContext {
                 continue
 
             sharedDb {
-                val playback = Playback.new {
-                    this.token = token
+                val playback = Playback.new(token) {
                     this.user = user
                     this.name = name
                     this.createdAt = createdAt

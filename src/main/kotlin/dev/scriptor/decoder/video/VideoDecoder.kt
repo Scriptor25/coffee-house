@@ -8,19 +8,20 @@ import dev.scriptor.model.ffmpeg.ImplementationName
 sealed interface VideoDecoder : Decoder {
 
     companion object {
-        fun find(id: ImplementationName): VideoDecoder? = when (id) {
-            else -> null
-        }
+        fun find(id: ImplementationName): VideoDecoder? =
+            when (id) {
+                else -> null
+            }
     }
 
-    operator fun invoke(source: Int): List<String>
+    operator fun invoke(index: Int): List<String>
 
     data object Null : VideoDecoder {
 
         override val id = ImplementationName("null")
         override val codec = CodecId("null")
 
-        override fun invoke(source: Int): List<String> = error("null")
+        override fun invoke(index: Int): List<String> = error("null")
     }
 
     data class Generic(
@@ -29,15 +30,16 @@ sealed interface VideoDecoder : Decoder {
         val device: DeviceId? = null,
     ) : VideoDecoder {
 
-        override fun invoke(source: Int): List<String> = when (device) {
-            null -> listOf(
-                "-hwaccel", "none",
-            )
+        override fun invoke(index: Int): List<String> =
+            when (device) {
+                null -> listOf(
+                    "-hwaccel", "none",
+                )
 
-            else -> listOf(
-                "-hwaccel", "$device",
-                "-hwaccel_output_format", "$device",
-            )
-        }
+                else -> listOf(
+                    "-hwaccel", "$device",
+                    "-hwaccel_output_format", "$device",
+                )
+            }
     }
 }

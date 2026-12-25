@@ -3,21 +3,18 @@ package dev.scriptor
 import dev.scriptor.hls.HlsPlaylist
 import dev.scriptor.hls.HlsPlaylistEntry
 import dev.scriptor.hls.deserialize
-import dev.scriptor.model.Transcoding
 import dev.scriptor.model.TranscodingState
-import dev.scriptor.model.TranscodingTable
 import dev.scriptor.model.media.Media
+import dev.scriptor.output.Output
 import dev.scriptor.pipeline.AudioPipeline
 import dev.scriptor.pipeline.SubtitlePipeline
 import dev.scriptor.pipeline.VideoPipeline
-import org.jetbrains.exposed.v1.core.eq
 import java.nio.file.Path
 import java.util.*
 import java.util.logging.Logger
 import kotlin.io.path.*
 import kotlin.math.absoluteValue
 import kotlin.math.ceil
-import kotlin.time.Clock
 
 sealed interface TranscodingTask {
 
@@ -142,15 +139,8 @@ data class CachedTranscodingTask(
 ) : TranscodingTask {
 
     context(log: Logger)
-    override fun waitFor(path: Path): Path? {
-        localDb {
-            Transcoding.findSingleByAndUpdate(TranscodingTable.media eq media.id.value) {
-                it.access = Clock.System.now()
-            }
-        }
-
-        return path.takeIf(Path::exists)
-    }
+    override fun waitFor(path: Path): Path? =
+        path.takeIf(Path::exists)
 }
 
 data class NewTranscodingTask(
@@ -173,7 +163,7 @@ data class NewTranscodingTask(
         var next = 0L
     }
 
-    val id = next++
+    private val id = next++
 
     @Volatile
     var state: TranscodingState = TranscodingState.CREATED

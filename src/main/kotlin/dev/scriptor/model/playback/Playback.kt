@@ -2,6 +2,7 @@ package dev.scriptor.model.playback
 
 import dev.scriptor.JsonProperty
 import dev.scriptor.JsonSerializable
+import dev.scriptor.model.media.Media
 import dev.scriptor.model.media.MediaTable
 import dev.scriptor.model.media.instant
 import dev.scriptor.model.user.User
@@ -9,19 +10,20 @@ import dev.scriptor.model.user.UserTable
 import org.jetbrains.exposed.v1.core.ReferenceOption
 import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.core.dao.id.EntityID
-import org.jetbrains.exposed.v1.core.dao.id.UuidTable
+import org.jetbrains.exposed.v1.core.dao.id.IdTable
 import org.jetbrains.exposed.v1.core.eq
-import org.jetbrains.exposed.v1.dao.UuidEntity
-import org.jetbrains.exposed.v1.dao.UuidEntityClass
+import org.jetbrains.exposed.v1.dao.Entity
+import org.jetbrains.exposed.v1.dao.EntityClass
 import org.jetbrains.exposed.v1.jdbc.selectAll
-import kotlin.uuid.Uuid
 
-object PlaybackTable : UuidTable("playback") {
-    val token = text("token").uniqueIndex()
+object PlaybackTable : IdTable<String>("playback") {
+    val token = text("token")
     val user = reference("user_id", UserTable, onDelete = ReferenceOption.CASCADE).nullable()
     val name = text("name")
     val createdAt = instant("created_at")
     val expiresAt = instant("expires_at")
+
+    override val id = token.entityId()
 }
 
 object PlaybackMediaTable : Table("playback_media") {
@@ -34,23 +36,15 @@ object PlaybackMediaTable : Table("playback_media") {
 }
 
 @JsonSerializable
-data class PlaybackItem(
-    @all:JsonProperty
-    val id: Uuid,
-    @all:JsonProperty
-    val title: String?,
-)
-
-@JsonSerializable
-class Playback(id: EntityID<Uuid>) : UuidEntity(id) {
-    companion object : UuidEntityClass<Playback>(PlaybackTable)
+class Playback(id: EntityID<String>) : Entity<String>(id) {
+    companion object : EntityClass<String, Playback>(PlaybackTable)
 
     @JsonProperty("id")
     val jsonId
         get() = id.value
 
     @JsonProperty
-    var token by PlaybackTable.token
+    val token by PlaybackTable.token
 
     @JsonProperty
     var user by User optionalReferencedOn PlaybackTable.user
@@ -63,6 +57,9 @@ class Playback(id: EntityID<Uuid>) : UuidEntity(id) {
 
     @JsonProperty
     var expiresAt by PlaybackTable.expiresAt
+
+    @JsonProperty
+    val media by Media via PlaybackMediaTable orderBy PlaybackMediaTable.index
 
     @JsonProperty
     val items
@@ -78,6 +75,6 @@ class Playback(id: EntityID<Uuid>) : UuidEntity(id) {
             }
 
     override fun toString(): String {
-        return "Playback(id=$id, token=$token, user=${user?.id}, name=$name, createdAt=$createdAt, expiresAt=$expiresAt)"
+        return "Playback(token=$token, user=${user?.id}, name=$name, createdAt=$createdAt, expiresAt=$expiresAt)"
     }
 }

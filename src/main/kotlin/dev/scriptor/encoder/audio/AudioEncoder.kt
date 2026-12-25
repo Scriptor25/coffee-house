@@ -1,22 +1,23 @@
 package dev.scriptor.encoder.audio
 
-import dev.scriptor.Profile
 import dev.scriptor.encoder.Encoder
 import dev.scriptor.model.ffmpeg.CodecId
 import dev.scriptor.model.ffmpeg.ImplementationName
+import dev.scriptor.transcode.Profile
 
 sealed interface AudioEncoder : Encoder {
 
     companion object {
-        fun find(id: ImplementationName): AudioEncoder? = when (id) {
-            Aac.id -> Aac
-            Opus.id -> Opus
-            Mp3.id -> Mp3
-            Vorbis.id -> Vorbis
-            Flac.id -> Flac
+        fun find(id: ImplementationName): AudioEncoder? =
+            when (id) {
+                Aac.id -> Aac
+                Opus.id -> Opus
+                Mp3.id -> Mp3
+                Vorbis.id -> Vorbis
+                Flac.id -> Flac
 
-            else -> null
-        }
+                else -> null
+            }
     }
 
     fun bitrate(
@@ -84,9 +85,7 @@ sealed interface AudioEncoder : Encoder {
             index: Int,
             profile: Profile,
             channels: Int,
-        ): List<String> = listOf(
-            "-b:$index", bitrate(profile, channels).toString(),
-        )
+        ): List<String> = listOf("-b:$index", bitrate(profile, channels).toString())
     }
 
     data object Opus : AudioEncoder {
