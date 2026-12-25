@@ -1,130 +1,80 @@
 package dev.scriptor.rest
 
+import dev.scriptor.*
 import dev.scriptor.context.PlaybackContext
-import dev.scriptor.jsonArray
-import dev.scriptor.jsonObject
-import dev.scriptor.jsonOf
 import dev.scriptor.model.metadata.ImageMetadata
-import dev.scriptor.model.playback.PlaybackItem
 import dev.scriptor.model.movie.Movie
 import dev.scriptor.model.movie.MovieTable
+import dev.scriptor.model.playback.PlaybackItem
 import dev.scriptor.model.show.Episode
 import dev.scriptor.model.show.Show
 import dev.scriptor.model.show.ShowTable
-import dev.scriptor.model.user.User
-import dev.scriptor.model.user.UserRole
-import dev.scriptor.security.Jwt
-import dev.scriptor.security.JwtHeader
-import dev.scriptor.security.JwtPayload
 import dev.scriptor.server.NotFoundSignal
-import dev.scriptor.server.Provider
-import dev.scriptor.server.UnauthorizedSignal
 import dev.scriptor.server.jvm.annotation.Controller
 import dev.scriptor.server.jvm.annotation.Get
 import dev.scriptor.server.jvm.annotation.PathParameter
 import dev.scriptor.server.jvm.annotation.QueryParameter
-import dev.scriptor.server.jvm.annotation.RequireAuth
 import dev.scriptor.server.security.Principal
-import dev.scriptor.sharedDb
 import org.jetbrains.exposed.v1.core.SortOrder
-import java.time.Duration.ofDays
-import kotlin.time.Clock
-import kotlin.time.toKotlinDuration
 import kotlin.uuid.Uuid
-
-private const val STREMIO_AUDIENCE = "coffee-house-stremio"
-private const val MOVIE_CATALOG = "coffee-house-movies"
-private const val SERIES_CATALOG = "coffee-house-series"
 
 @Controller("/stremio")
 class StremioRest {
 
-    @RequireAuth
-    @Get("/configure", "application/json")
-    context(provider: Provider, principal: Principal)
-    fun configure(): dev.scriptor.JsonObjectNode {
-        val secret: String = provider["jwt-secret"]
-            ?: error("JWT_SECRET must be configured")
-        val publicUrl: String = provider["public-url"]
-            ?: error("PUBLIC_URL must be configured")
+    private companion object {
+        const val MOVIE_CATALOG = "coffee-house-movies"
+        const val SERIES_CATALOG = "coffee-house-series"
+    }
 
-        val now = Clock.System.now()
-        val token = Jwt.encode(
-            JwtHeader(alg = "HS256"),
-            JwtPayload(
-                sub = principal.id.toString(),
-                aud = STREMIO_AUDIENCE,
-                iat = now,
-                exp = now + ofDays(365).toKotlinDuration(),
-            ),
-            secret,
-        )
-
-        val manifestUrl = "${publicUrl.trimEnd('/')}/stremio/$token/manifest.json"
-        return jsonObject {
-            this["manifestUrl"] = jsonOf(manifestUrl)
-            this["expiresAt"] = jsonOf((now + ofDays(365).toKotlinDuration()).toString())
+    @Get("/manifest.json", "application/json")
+    fun manifest(): JsonNode = jsonObject {
+        this["id"] = jsonOf("dev.scriptor.coffee-house")
+        this["version"] = jsonOf("1.0.0")
+        this["name"] = jsonOf("Coffee House")
+        this["description"] = jsonOf("Browse and stream your Coffee House library.")
+        this["resources"] = jsonArray {
+            add(jsonOf("catalog"))
+            add(jsonOf("meta"))
+            add(jsonOf("stream"))
+        }
+        this["types"] = jsonArray {
+            add(jsonOf("movie"))
+            add(jsonOf("series"))
+        }
+        this["idPrefixes"] = jsonArray {
+            add(jsonOf("coffee-house:movie:"))
+            add(jsonOf("coffee-house:show:"))
+            add(jsonOf("coffee-house:episode:"))
+        }
+        this["catalogs"] = jsonArray {
+            add(jsonObject {
+                this["type"] = jsonOf("movie")
+                this["id"] = jsonOf(MOVIE_CATALOG)
+                this["name"] = jsonOf("Movies")
+            })
+            add(jsonObject {
+                this["type"] = jsonOf("series")
+                this["id"] = jsonOf(SERIES_CATALOG)
+                this["name"] = jsonOf("Series")
+            })
         }
     }
 
-    @Get("/[token]/manifest.json", "application/json")
-    context(provider: Provider)
-    fun manifest(@PathParameter token: String): dev.scriptor.JsonObjectNode {
-        authenticate(token, provider)
-
-        return jsonObject {
-            this["id"] = jsonOf("dev.scriptor.coffee-house")
-            this["version"] = jsonOf("1.0.0")
-            this["name"] = jsonOf("Coffee House")
-            this["description"] = jsonOf("Browse and stream your Coffee House library.")
-            this["resources"] = jsonArray {
-                add(jsonOf("catalog"))
-                add(jsonOf("meta"))
-                add(jsonOf("stream"))
-            }
-            this["types"] = jsonArray {
-                add(jsonOf("movie"))
-                add(jsonOf("series"))
-            }
-            this["idPrefixes"] = jsonArray {
-                add(jsonOf("coffee-house:movie:"))
-                add(jsonOf("coffee-house:show:"))
-                add(jsonOf("coffee-house:episode:"))
-            }
-            this["catalogs"] = jsonArray {
-                add(jsonObject {
-                    this["type"] = jsonOf("movie")
-                    this["id"] = jsonOf(MOVIE_CATALOG)
-                    this["name"] = jsonOf("Movies")
-                })
-                add(jsonObject {
-                    this["type"] = jsonOf("series")
-                    this["id"] = jsonOf(SERIES_CATALOG)
-                    this["name"] = jsonOf("Series")
-                })
-            }
-        }
-    }
-
-    @Get("/[token]/catalog/[type]/[id].json", "application/json")
-    context(provider: Provider)
+    @Get("/catalog/[type]/[id].json", "application/json")
     fun catalog(
-        @PathParameter token: String,
         @PathParameter type: String,
         @PathParameter id: String,
         @QueryParameter skip: Int = 0,
-    ): dev.scriptor.JsonObjectNode {
-        authenticate(token, provider)
-
+    ): JsonNode {
         val metas = sharedDb {
-            when {
-                type == "movie" && id == MOVIE_CATALOG -> Movie
+            when (type) {
+                "movie" if id == MOVIE_CATALOG -> Movie
                     .all()
                     .orderBy(MovieTable.title to SortOrder.ASC)
                     .drop(skip.coerceAtLeast(0))
                     .map(::movieCatalogMeta)
 
-                type == "series" && id == SERIES_CATALOG -> Show
+                "series" if id == SERIES_CATALOG -> Show
                     .all()
                     .orderBy(ShowTable.title to SortOrder.ASC)
                     .drop(skip.coerceAtLeast(0))
@@ -141,15 +91,11 @@ class StremioRest {
         }
     }
 
-    @Get("/[token]/meta/[type]/[id].json", "application/json")
-    context(provider: Provider)
+    @Get("/meta/[type]/[id].json", "application/json")
     fun meta(
-        @PathParameter token: String,
         @PathParameter type: String,
         @PathParameter id: String,
-    ): dev.scriptor.JsonObjectNode {
-        authenticate(token, provider)
-
+    ): JsonNode {
         val meta = sharedDb {
             when (type) {
                 "movie" -> Movie.findById(parseId(id, "coffee-house:movie:"))
@@ -165,14 +111,12 @@ class StremioRest {
         return jsonObject { this["meta"] = meta }
     }
 
-    @Get("/[token]/stream/[type]/[id].json", "application/json")
-    context(provider: Provider, playbackContext: PlaybackContext)
+    @Get("/stream/[type]/[id].json", "application/json")
+    context(principal: Principal, context: PlaybackContext)
     fun stream(
-        @PathParameter token: String,
         @PathParameter type: String,
         @PathParameter id: String,
-    ): dev.scriptor.JsonObjectNode {
-        val principal = authenticate(token, provider)
+    ): JsonNode {
         val (name, items) = sharedDb {
             when (type) {
                 "movie" -> {
@@ -193,64 +137,29 @@ class StremioRest {
 
         if (items.isEmpty()) throw NotFoundSignal()
 
-        val playbackId = playbackContext.createPlayback(principal.id, name, items)
-        val publicUrl: String = provider["public-url"]
-            ?: error("PUBLIC_URL must be configured")
-        val url = "${publicUrl.trimEnd('/')}/resource/playback/$playbackId/playlist.m3u8"
+        val token = context.createPlayback(
+            principal.id,
+            name,
+            items,
+        )
 
         return jsonObject {
             this["streams"] = jsonArray {
                 add(jsonObject {
                     this["name"] = jsonOf("Coffee House")
                     this["title"] = jsonOf(name)
-                    this["url"] = jsonOf(url)
+                    this["url"] = jsonOf("/resource/playback/$token/playlist.m3u8")
                 })
             }
         }
     }
 
-    private fun authenticate(token: String, provider: Provider): Principal {
-        val secret: String = provider["jwt-secret"] ?: throw UnauthorizedSignal()
-        val jwt = try {
-            Jwt.decode(token)
-        } catch (_: Throwable) {
-            null
-        } ?: throw UnauthorizedSignal()
-
-        val now = Clock.System.now()
-        if (jwt.header.alg != "HS256" ||
-            jwt.signature?.size != 32 ||
-            jwt.payload.aud != STREMIO_AUDIENCE ||
-            jwt.payload.exp == null ||
-            jwt.payload.exp <= now ||
-            (jwt.payload.nbf != null && jwt.payload.nbf > now) ||
-            !jwt.verify(secret)
-        ) {
-            throw UnauthorizedSignal()
-        }
-
-        val id = try {
-            Uuid.parse(jwt.payload.sub ?: throw IllegalArgumentException())
-        } catch (_: IllegalArgumentException) {
-            throw UnauthorizedSignal()
-        }
-
-        val role = if (id == Uuid.NIL) {
-            UserRole.ADMIN
-        } else {
-            sharedDb { User.findById(id)?.role } ?: throw UnauthorizedSignal()
-        }
-
-        return Principal(id, setOf(role))
-    }
-
     private fun parseId(value: String, prefix: String): Uuid {
-        if (!value.startsWith(prefix)) throw NotFoundSignal()
-        return try {
-            Uuid.parse(value.removePrefix(prefix))
-        } catch (_: IllegalArgumentException) {
+        if (!value.startsWith(prefix))
             throw NotFoundSignal()
-        }
+
+        return Uuid.parseOrNull(value.removePrefix(prefix))
+            ?: throw NotFoundSignal()
     }
 
     private fun movieCatalogMeta(movie: Movie) = jsonObject {

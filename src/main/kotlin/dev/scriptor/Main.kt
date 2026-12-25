@@ -131,7 +131,6 @@ fun main() {
     val defaultPassword = env["PASSWORD"]
 
     val jwtSecret = env["JWT_SECRET"]
-    val publicUrl = env["PUBLIC_URL"]
 
     val transcodingEnable = env["TRANSCODING"].toBoolean()
     val transcodingDevice = env["TRANSCODING_DEVICE"]
@@ -164,7 +163,6 @@ fun main() {
     provider["password"] = defaultPassword
 
     provider["jwt-secret"] = jwtSecret
-    provider["public-url"] = publicUrl
 
     provider["transcoding-enable"] = transcodingEnable
     provider["transcoding-device"] = transcodingDevice
