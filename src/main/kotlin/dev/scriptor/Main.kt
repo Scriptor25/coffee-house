@@ -28,8 +28,6 @@ import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.SchemaUtils
 import java.nio.file.Path
 import java.sql.DriverManager
-import java.time.Duration.ofHours
-import java.time.Duration.ofMinutes
 import java.util.logging.Level
 import java.util.logging.Logger
 import kotlin.io.path.Path
@@ -37,7 +35,8 @@ import kotlin.io.path.createParentDirectories
 import kotlin.io.path.div
 import kotlin.time.Clock
 import kotlin.time.Duration
-import kotlin.time.toKotlinDuration
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 import kotlin.uuid.Uuid
 
 data class HeaderAuthenticator(
@@ -324,7 +323,7 @@ fun main() {
         server.register(
             "scan-filesystem",
             Duration.ZERO,
-            ofHours(24L).toKotlinDuration(),
+            24L.hours,
         ) {
             context(provider) {
                 scanFilesystem(data)
@@ -334,7 +333,7 @@ fun main() {
         server.register(
             "cleanup-playbacks",
             Duration.ZERO,
-            ofMinutes(60L).toKotlinDuration(),
+            60L.minutes,
         ) {
             val context: PlaybackContext = provider.get()
                 ?: error("missing playback context")
@@ -344,7 +343,7 @@ fun main() {
         server.register(
             "cleanup-transcoding",
             Duration.ZERO,
-            ofHours(12L).toKotlinDuration()
+            12L.hours,
         ) {
             val context: TranscodingManager = provider.get()
                 ?: error("missing transcoding manager")

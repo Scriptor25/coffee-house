@@ -7,9 +7,8 @@ import dev.scriptor.model.user.User
 import dev.scriptor.server.jvm.annotation.Context
 import dev.scriptor.sharedDb
 import org.jetbrains.exposed.v1.jdbc.batchInsert
-import java.time.Duration.ofHours
 import kotlin.time.Clock
-import kotlin.time.toKotlinDuration
+import kotlin.time.Duration.Companion.hours
 import kotlin.uuid.Uuid
 
 @Context
@@ -23,7 +22,7 @@ class PlaybackContext {
         val user = sharedDb { User.findById(userId) }
 
         val createdAt = Clock.System.now()
-        val expiresAt = createdAt + ofHours(24).toKotlinDuration()
+        val expiresAt = createdAt + 24.hours
 
         val playback = sharedDb {
             val playback = Playback.new {

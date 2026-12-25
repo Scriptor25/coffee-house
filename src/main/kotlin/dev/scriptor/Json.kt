@@ -54,7 +54,7 @@ sealed interface MutableJsonObjectNode : MutableJsonNode, JsonObjectNode {
         get() = nodes.entries
 
     override fun get(key: String): MutableJsonNode {
-        return nodes.computeIfAbsent(key) { JsonNullNodeImpl() }
+        return nodes.getOrPut(key, ::JsonNullNodeImpl)
     }
 
     operator fun set(key: String, node: JsonNode) {

@@ -10,10 +10,9 @@ import dev.scriptor.server.jvm.annotation.Context
 import dev.scriptor.server.security.Principal
 import dev.scriptor.sharedDb
 import org.jetbrains.exposed.v1.core.eq
-import java.time.Duration.ofMinutes
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
-import kotlin.time.toKotlinDuration
 import kotlin.uuid.Uuid
 
 @Context
@@ -21,7 +20,7 @@ class SessionContext {
 
     private fun generateToken(id: Uuid, instant: Instant, secret: String?): Jwt {
 
-        val expires = instant + ofMinutes(60).toKotlinDuration()
+        val expires = instant + 60.minutes
 
         return Jwt.encode(
             JwtHeader(

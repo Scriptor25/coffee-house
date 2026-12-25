@@ -87,6 +87,8 @@ class TranscodingManager(
     }
 
     private val group = ThreadGroup("transcoding")
+
+    private val taskLock = ReentrantLock()
     private val tasks: MutableMap<Uuid, TranscodingTask> = ConcurrentHashMap()
 
     private val evictionAge = 1.hours
@@ -822,7 +824,7 @@ class TranscodingManager(
         )
     }
 
-    fun task(media: Media): TranscodingTask {
+    fun task(media: Media): TranscodingTask = taskLock.withLock {
         val key = media.id.value
         val now = Clock.System.now()
 
@@ -838,7 +840,7 @@ class TranscodingManager(
                 }
         }
 
-        val task = tasks.getOrPut(key) {
+        val task = tasks.computeIfAbsent(key) {
             when (entry.state) {
                 TranscodingState.FINISHED ->
                     CachedTranscodingTask(

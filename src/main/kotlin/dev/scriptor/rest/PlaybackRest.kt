@@ -100,15 +100,32 @@ class PlaybackRest {
             }
         }
 
-        val lines = items.flatMapIndexed { index, item ->
-            listOf(
-                "#EXTINF:${item.first.duration},${item.second}",
-                if (direct) "$index"
-                else "$index/master.m3u8",
-            )
-        }
-
-        return "#EXTM3U\r\n#PLAYLIST:${playback.name}\r\n${lines.joinToString("\r\n")}"
+        return HlsPlaylist(
+            buildList {
+                this += HlsPlaylistEntry(
+                    name = HlsPlaylistEntry.EXT_M3U,
+                )
+                this += HlsPlaylistEntry(
+                    name = HlsPlaylistEntry.Name("PLAYLIST"),
+                    attributes = listOf(
+                        null to playback.name,
+                    ),
+                )
+                for ((index, item) in items.withIndex()) {
+                    this += HlsPlaylistEntry(
+                        name = HlsPlaylistEntry.EXT_INF,
+                        attributes = listOf(
+                            null to "${item.first.duration}",
+                            null to item.second,
+                        ),
+                        value = when {
+                            direct -> "$index"
+                            else -> "$index/master.m3u8"
+                        }
+                    )
+                }
+            },
+        ).serialize()
     }
 
     @Get("/[id]/[index]", "video/*")
