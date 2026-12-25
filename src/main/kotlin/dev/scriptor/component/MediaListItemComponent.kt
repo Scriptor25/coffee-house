@@ -40,10 +40,7 @@ class MediaListItemComponent : Component {
                     href = listItem.href
                 }) { +listItem.title }
 
-                when (val description = listItem.description) {
-                    null -> Unit
-                    else -> p({ htmlClass = "description" }) { +description }
-                }
+                listItem.description?.let(::raw)
             }
         }.build()
     }

@@ -5,6 +5,7 @@ import dev.scriptor.JsonSerializable
 import dev.scriptor.json
 import dev.scriptor.model.media.Media
 import dev.scriptor.model.media.path
+import dev.scriptor.model.metadata.ImageMetadata
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.dao.id.EntityID
 import org.jetbrains.exposed.v1.core.dao.id.UuidTable
@@ -14,21 +15,13 @@ import org.jetbrains.exposed.v1.dao.UuidEntityClass
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import kotlin.uuid.Uuid
 
-@JsonSerializable
-data class ImageData(
-    @all:JsonProperty
-    val url: String,
-    @all:JsonProperty
-    val width: Int,
-)
-
 object MovieTable : UuidTable("movie") {
     val path = path("path").uniqueIndex()
     val tmdbId = integer("tmdb_id").nullable()
     val title = text("title")
     val description = text("description").nullable()
-    val poster = json<List<ImageData>>("poster")
-    val backdrop = json<List<ImageData>>("backdrop")
+    val poster = json<List<ImageMetadata>>("poster")
+    val backdrop = json<List<ImageMetadata>>("backdrop")
 }
 
 @JsonSerializable

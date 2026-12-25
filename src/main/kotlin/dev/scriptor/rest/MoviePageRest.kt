@@ -236,7 +236,7 @@ class MoviePageRest {
                     main({ htmlClass = "content" }) {
                         h1 { +movie.title }
 
-                        movie.description?.let { p { +it } }
+                        movie.description?.let(::raw)
 
                         if (hasItems)
                             p {

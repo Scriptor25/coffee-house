@@ -1,6 +1,6 @@
 package dev.scriptor.component
 
-import dev.scriptor.model.movie.ImageData
+import dev.scriptor.model.metadata.ImageMetadata
 import dev.scriptor.ui.Bundle
 import dev.scriptor.ui.Component
 import dev.scriptor.ui.dom.Attribute
@@ -12,7 +12,7 @@ class ImageComponent : Component {
 
     var htmlClass: String? = null
     var sizes: String? = null
-    var src: List<ImageData> = emptyList()
+    var src: List<ImageMetadata> = emptyList()
     var noFallback: Boolean = false
 
     context(bundle: Bundle)

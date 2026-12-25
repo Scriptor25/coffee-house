@@ -359,19 +359,9 @@ class ShowPageRest {
                             }
                         }
 
-                        when (val desc = viewGroup?.description) {
-                            null -> Unit
-                            else -> {
-                                p { +desc }
-                            }
-                        }
+                        show.description?.let(::raw)
 
-                        when (val description = show.description) {
-                            null -> {}
-                            else -> {
-                                p { +description }
-                            }
-                        }
+                        viewGroup?.description?.let(::raw)
 
                         h2 { +"Seasons" }
 

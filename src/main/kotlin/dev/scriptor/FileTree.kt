@@ -3,35 +3,47 @@ package dev.scriptor
 import java.nio.file.FileVisitResult
 import java.nio.file.Path
 import java.util.logging.Logger
-import kotlin.io.path.name
-import kotlin.io.path.visitFileTree
+import kotlin.io.path.*
 
 data class MovieNode(
     val path: Path,
+    val metadata: Path?,
     val items: List<Path>,
     val extra: List<Path>,
 )
 
+data class EpisodeNode(
+    val path: Path,
+    val metadata: Path?,
+)
+
 data class SeasonNode(
     val path: Path,
-    val episodes: List<Path>,
+    val metadata: Path?,
+    val episodes: List<EpisodeNode>,
 )
 
 data class ShowNode(
     val path: Path,
+    val metadata: Path?,
     val seasons: List<SeasonNode>,
+)
+
+data class OtherNode(
+    val path: Path,
+    val metadata: Path?,
 )
 
 data class Nodes(
     val movies: List<MovieNode>,
     val shows: List<ShowNode>,
-    val others: List<Path>,
+    val others: List<OtherNode>,
 ) {
     val paths: List<Path>
         get() = buildList {
             this += movies.flatMap { movie -> movie.items + movie.extra }
-            this += shows.flatMap { show -> show.seasons.flatMap { season -> season.episodes } }
-            this += others
+            this += shows.flatMap { show -> show.seasons.flatMap { season -> season.episodes.map(EpisodeNode::path) } }
+            this += others.map(OtherNode::path)
         }
 }
 
@@ -51,21 +63,28 @@ fun walkFileTree(log: Logger, root: Path): Nodes {
     lateinit var showNode: ShowNode
     lateinit var showSeasons: MutableList<SeasonNode>
     lateinit var seasonNode: SeasonNode
-    lateinit var seasonEpisodes: MutableList<Path>
+    lateinit var seasonEpisodes: MutableList<EpisodeNode>
 
     val movies = mutableListOf<MovieNode>()
     val shows = mutableListOf<ShowNode>()
-    val others = mutableListOf<Path>()
+    val others = mutableListOf<OtherNode>()
 
     root.visitFileTree(followLinks = true) {
         onPreVisitDirectory { directory, _ ->
             when {
                 moviesPath != null -> when {
                     moviePath == null -> {
+                        val metadata = directory / "metadata.json"
+
                         moviePath = directory
                         movieItems = mutableListOf()
                         movieExtra = mutableListOf()
-                        movieNode = MovieNode(directory, movieItems, movieExtra)
+                        movieNode = MovieNode(
+                            directory,
+                            metadata.takeIf(Path::exists),
+                            movieItems,
+                            movieExtra,
+                        )
                         FileVisitResult.CONTINUE
                     }
 
@@ -79,19 +98,28 @@ fun walkFileTree(log: Logger, root: Path): Nodes {
 
                 showsPath != null -> when {
                     showPath == null -> {
+                        val metadata = directory / "metadata.json"
+
                         showPath = directory
                         showSeasons = mutableListOf()
                         showNode = ShowNode(
                             directory,
+                            metadata.takeIf(Path::exists),
                             showSeasons,
                         )
                         FileVisitResult.CONTINUE
                     }
 
                     seasonPath == null -> {
+                        val metadata = directory / "metadata.json"
+
                         seasonPath = directory
                         seasonEpisodes = mutableListOf()
-                        seasonNode = SeasonNode(directory, seasonEpisodes)
+                        seasonNode = SeasonNode(
+                            directory,
+                            metadata.takeIf(Path::exists),
+                            seasonEpisodes,
+                        )
                         FileVisitResult.CONTINUE
                     }
 
@@ -147,12 +175,28 @@ fun walkFileTree(log: Logger, root: Path): Nodes {
 
         onVisitFile { file, _ ->
             when {
+                file.extension == "json" -> Unit
+
                 extraPath != null -> movieExtra.add(file)
                 moviePath != null -> movieItems.add(file)
 
-                seasonPath != null -> seasonEpisodes.add(file)
+                seasonPath != null -> {
+                    val metadata = file.parent / (file.nameWithoutExtension + ".json")
 
-                else -> others.add(file)
+                    seasonEpisodes += EpisodeNode(
+                        file,
+                        metadata.takeIf(Path::exists),
+                    )
+                }
+
+                else -> {
+                    val metadata = file.parent / (file.nameWithoutExtension + ".json")
+
+                    others += OtherNode(
+                        file,
+                        metadata.takeIf(Path::exists),
+                    )
+                }
             }
 
             FileVisitResult.CONTINUE

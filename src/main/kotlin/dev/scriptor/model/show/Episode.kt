@@ -6,7 +6,7 @@ import dev.scriptor.json
 import dev.scriptor.model.media.Media
 import dev.scriptor.model.media.MediaTable
 import dev.scriptor.model.media.path
-import dev.scriptor.model.movie.ImageData
+import dev.scriptor.model.metadata.ImageMetadata
 import org.jetbrains.exposed.v1.core.ReferenceOption
 import org.jetbrains.exposed.v1.core.dao.id.EntityID
 import org.jetbrains.exposed.v1.core.dao.id.UuidTable
@@ -21,7 +21,7 @@ object EpisodeTable : UuidTable("episode") {
     val index = integer("index")
     val title = text("title")
     val description = text("description").nullable()
-    val still = json<List<ImageData>>("still")
+    val still = json<List<ImageMetadata>>("still")
 }
 
 @JsonSerializable

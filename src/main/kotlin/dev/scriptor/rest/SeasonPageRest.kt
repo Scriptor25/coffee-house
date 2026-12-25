@@ -100,12 +100,7 @@ class SeasonPageRest {
                             div {
                                 h1 { +season.title }
 
-                                when (val description = season.description) {
-                                    null -> {}
-                                    else -> {
-                                        p { +description }
-                                    }
-                                }
+                                season.description?.let(::raw)
 
                                 p {
                                     button({ type = HtmlButtonElementType.BUTTON }) {

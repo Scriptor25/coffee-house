@@ -97,12 +97,7 @@ class EpisodePageRest {
                             div({ htmlClass = "description" }) {
                                 h1 { +episode.title }
 
-                                when (val description = episode.description) {
-                                    null -> {}
-                                    else -> {
-                                        p { +description }
-                                    }
-                                }
+                                episode.description?.let(::raw)
 
                                 p {
                                     button({ type = HtmlButtonElementType.BUTTON }) {
