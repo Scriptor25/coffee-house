@@ -12,6 +12,7 @@ import dev.scriptor.model.show.Episode
 import dev.scriptor.model.show.Show
 import dev.scriptor.model.show.ShowTable
 import dev.scriptor.model.user.User
+import dev.scriptor.model.user.UserRole
 import dev.scriptor.security.Jwt
 import dev.scriptor.security.JwtHeader
 import dev.scriptor.security.JwtPayload
@@ -135,7 +136,7 @@ class StremioRest {
 
         return jsonObject {
             this["metas"] = jsonArray {
-                metas.forEach(::add)
+                metas.forEach { add(it) }
             }
         }
     }
@@ -233,11 +234,13 @@ class StremioRest {
             throw UnauthorizedSignal()
         }
 
-        if (id != Uuid.NIL && sharedDb { User.findById(id) } == null) {
-            throw UnauthorizedSignal()
+        val role = if (id == Uuid.NIL) {
+            UserRole.ADMIN
+        } else {
+            sharedDb { User.findById(id)?.role } ?: throw UnauthorizedSignal()
         }
 
-        return Principal(id, emptySet())
+        return Principal(id, setOf(role))
     }
 
     private fun parseId(value: String, prefix: String): Uuid {
