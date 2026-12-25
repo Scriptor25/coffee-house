@@ -219,6 +219,7 @@ class StremioRest {
 
         val now = Clock.System.now()
         if (jwt.header.alg != "HS256" ||
+            jwt.signature?.size != 32 ||
             jwt.payload.aud != STREMIO_AUDIENCE ||
             jwt.payload.exp == null ||
             jwt.payload.exp <= now ||
