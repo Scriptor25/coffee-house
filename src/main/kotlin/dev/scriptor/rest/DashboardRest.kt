@@ -300,16 +300,22 @@ class DashboardRest {
                     main {
                         h1 { +"Dashboard" }
                         h2 {
-                            +"Welcome back${
-                                when (user) {
-                                    null -> when (defaultUsername) {
-                                        null -> ""
-                                        else -> ", $defaultUsername"
-                                    }
+                            +"Welcome back"
 
-                                    else -> ", ${user.name}"
+                            when (user) {
+                                null -> when (defaultUsername) {
+                                    null -> Unit
+                                    else -> {
+                                        +", "
+                                        a({ href = "/user/list" }) { +defaultUsername }
+                                    }
                                 }
-                            }"
+
+                                else -> {
+                                    +", "
+                                    a({ href = "/user" }) { +user.name }
+                                }
+                            }
                         }
 
                         form({ htmlClass = "query" }) {
@@ -764,7 +770,7 @@ fun CssBuilder<*>.globalStyle() {
 
     define("ol, ul") {
         paddingLeft = "var(--space-l)"
-        margin = "0 0 var(--space-xs) 0"
+        margin = "0 0 var(--space-m) 0"
     }
 
     define("ol") {
