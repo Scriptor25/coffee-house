@@ -97,13 +97,13 @@ data class HeaderAuthenticator(
                 else -> Uuid.parse(sub)
             }
 
-        val role = if (id == Uuid.NIL) {
-            UserRole.ADMIN
-        } else {
-            val user = sharedDb { User.findById(id) }
-                ?: return null
-
-            user.role
+        val role = when (id) {
+            Uuid.NIL -> UserRole.ADMIN
+            else -> {
+                val user = sharedDb { User.findById(id) }
+                    ?: return null
+                user.role
+            }
         }
 
         return Principal(id, setOf(role))

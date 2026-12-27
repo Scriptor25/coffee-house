@@ -54,6 +54,8 @@ class SearchIndex(path: Path) : AutoCloseable {
         StandardAnalyzer(),
         mapOf(
             "title_substring" to SubstringAnalyzer(),
+            "parent_title_substring" to SubstringAnalyzer(),
+            "description_substring" to SubstringAnalyzer(),
         ),
     )
 
@@ -148,20 +150,20 @@ class SearchIndex(path: Path) : AutoCloseable {
     fun search(
         text: String,
         type: MediaType? = null,
-        limit: Int = 20,
+        limit: Int = Int.MAX_VALUE,
     ): List<SearchHit> {
         if (text.isBlank() || limit <= 0)
             return emptyList()
 
         val fields = arrayOf(
             "title",
-            "parentTitle",
+            "parent_title",
             "description",
             "path",
         )
         val boosts = mapOf(
             "title" to 8.0f,
-            "parentTitle" to 4.0f,
+            "parent_title" to 4.0f,
             "description" to 2.0f,
             "path" to 1.0f,
         )
@@ -171,7 +173,9 @@ class SearchIndex(path: Path) : AutoCloseable {
         }
 
         val normalQuery = parser.parse(QueryParser.escape(text))
-        val substringQuery = buildSubstringQuery(text)
+        val titleSubstringQuery = buildSubstringQuery("title_substring", text)
+        val parentTitleSubstringQuery = buildSubstringQuery("parent_title_substring", text)
+        val descriptionSubstringQuery = buildSubstringQuery("description_substring", text)
         val fuzzyQuery = buildFuzzyQuery(text, boosts)
 
         val textQuery = BooleanQuery.Builder()
@@ -180,16 +184,27 @@ class SearchIndex(path: Path) : AutoCloseable {
                 BooleanClause.Occur.SHOULD,
             )
             .apply {
-                if (substringQuery != null) {
+                titleSubstringQuery?.let {
                     add(
-                        substringQuery,
+                        it,
                         BooleanClause.Occur.SHOULD,
                     )
                 }
-
-                if (fuzzyQuery != null) {
+                parentTitleSubstringQuery?.let {
                     add(
-                        BoostQuery(fuzzyQuery, 0.5f),
+                        BoostQuery(it, 0.8f),
+                        BooleanClause.Occur.SHOULD,
+                    )
+                }
+                descriptionSubstringQuery?.let {
+                    add(
+                        BoostQuery(it, 0.9f),
+                        BooleanClause.Occur.SHOULD,
+                    )
+                }
+                fuzzyQuery?.let {
+                    add(
+                        BoostQuery(it, 0.5f),
                         BooleanClause.Occur.SHOULD,
                     )
                 }
@@ -227,7 +242,7 @@ class SearchIndex(path: Path) : AutoCloseable {
                     id = Uuid.parse(document.get("id")),
                     type = MediaType.valueOf(document.get("type")),
                     title = document.get("title"),
-                    parentTitle = document.get("parentTitle"),
+                    parentTitle = document.get("parent_title"),
                 )
             }
         }
@@ -241,15 +256,21 @@ class SearchIndex(path: Path) : AutoCloseable {
             add(TextField("title", title, Field.Store.YES))
             add(TextField("title_substring", title, Field.Store.NO))
 
-            parentTitle?.let { add(TextField("parentTitle", it, Field.Store.YES)) }
+            parentTitle?.let {
+                add(TextField("parent_title", it, Field.Store.YES))
+                add(TextField("parent_title_substring", it, Field.Store.NO))
+            }
 
-            description?.let { add(TextField("description", it, Field.Store.NO)) }
+            description?.let {
+                add(TextField("description", it, Field.Store.NO))
+                add(TextField("description_substring", it, Field.Store.NO))
+            }
 
             add(TextField("path", path.toString(), Field.Store.NO))
         }
     }
 
-    private fun buildSubstringQuery(text: String): Query? {
+    private fun buildSubstringQuery(field: String, text: String): Query? {
         val tokens = text
             .lowercase()
             .split("""[^\p{L}\p{N}]+""".toRegex())
@@ -265,14 +286,21 @@ class SearchIndex(path: Path) : AutoCloseable {
             val tokenBuilder = BooleanQuery.Builder()
 
             for (size in 3..token.length) {
+                val subtokenBuilder = BooleanQuery.Builder()
+
                 for (start in 0..token.length - size) {
                     val gram = token.substring(start, start + size)
 
-                    tokenBuilder.add(
-                        TermQuery(Term("title_substring", gram)),
+                    subtokenBuilder.add(
+                        TermQuery(Term(field, gram)),
                         BooleanClause.Occur.MUST,
                     )
                 }
+
+                tokenBuilder.add(
+                    subtokenBuilder.build(),
+                    BooleanClause.Occur.MUST,
+                )
             }
 
             builder.add(

@@ -9,9 +9,14 @@ import dev.scriptor.model.movie.Movie
 import dev.scriptor.model.movie.MovieTable
 import dev.scriptor.model.other.Other
 import dev.scriptor.model.other.OtherTable
+import dev.scriptor.model.show.Episode
+import dev.scriptor.model.show.Season
 import dev.scriptor.model.show.Show
 import dev.scriptor.model.show.ShowTable
 import dev.scriptor.model.user.User
+import dev.scriptor.search.MediaType
+import dev.scriptor.search.SearchHit
+import dev.scriptor.search.SearchIndex
 import dev.scriptor.server.*
 import dev.scriptor.server.jvm.annotation.*
 import dev.scriptor.server.request.OriginRequestTarget
@@ -24,10 +29,17 @@ import dev.scriptor.ui.Bundle
 import dev.scriptor.ui.bundle
 import dev.scriptor.ui.component
 import dev.scriptor.ui.css.builder.CssBuilder
+import dev.scriptor.ui.html.builder.HtmlGenericBuilder
+import dev.scriptor.ui.html.builder.HtmlInputElementType
+import dev.scriptor.ui.js.JsBlock
+import dev.scriptor.ui.js.JsExpression
+import dev.scriptor.ui.js.JsIfElse
 import dev.scriptor.ui.js.JsNull
 import dev.scriptor.ui.js.builder.JsNodeBuilder
+import dev.scriptor.ui.js.builder.JsNodesBuilder
 import dev.scriptor.ui.js.proxy.HTMLElementProxy
 import org.jetbrains.exposed.v1.core.SortOrder
+import java.net.URLDecoder
 import kotlin.uuid.Uuid
 
 @Controller("/")
@@ -70,13 +82,56 @@ class DashboardRest {
     }
 
     @ETag("/", weak = true)
-    context(principal: Principal)
-    fun getDashboardPageETag(): String {
+    context(
+        provider: Provider,
+        principal: Principal,
+        searchIndex: SearchIndex,
+    )
+    fun getDashboardPageETag(@QueryParameter query: String? = null): String? {
+        val decoded = query?.let { URLDecoder.decode(it, Charsets.UTF_8).trim() }
+        if (decoded != null && decoded.isEmpty())
+            return null
+
+        val defaultUsername: String? = provider["username"]
+
+        val user = sharedDb {
+            when (principal.id) {
+                Uuid.NIL -> null
+                else -> User.findById(principal.id)
+                    ?: throw NotFoundSignal()
+            }
+        }
+
+        return hash {
+            add("query")
+            add(decoded)
+
+            add("user")
+            when (user) {
+                null -> {
+                    add(Uuid.NIL)
+                    add(defaultUsername)
+                }
+
+                else -> {
+                    add(user.id)
+                    add(user.name)
+                }
+            }
+
+            when (decoded) {
+                null -> generateDefaultDashboardETag()
+                else -> generateQueryDashboardETag(decoded)
+            }
+        }
+    }
+
+    private fun HashBuilder.generateDefaultDashboardETag() {
         lateinit var movies: List<Movie>
         lateinit var shows: List<Show>
         lateinit var others: List<Other>
 
-        val user = sharedDb {
+        sharedDb {
             movies = Movie
                 .all()
                 .orderBy(MovieTable.title to SortOrder.ASC)
@@ -95,68 +150,142 @@ class DashboardRest {
                     .orderBy(OtherTable.title to SortOrder.ASC)
                     .limit(4)
                     .toList()
-
-            User.findById(principal.id)
         }
 
-        return hash {
-            add("dashboard")
+        add("movies")
+        for (movie in movies) {
+            add(movie.id)
+            add(movie.title)
+            add(movie.poster)
+        }
 
-            add("movies")
-            for (movie in movies) {
-                add(movie.id)
-                add(movie.title)
-                add(movie.poster)
+        add("shows")
+        for (show in shows) {
+            add(show.id)
+            add(show.title)
+            add(show.poster)
+        }
+
+        add("others")
+        for (other in others) {
+            add(other.id)
+            add(other.title)
+        }
+    }
+
+    context(searchIndex: SearchIndex)
+    private fun HashBuilder.generateQueryDashboardETag(decoded: String) {
+        val hits = searchIndex.search(decoded)
+        val entities = sharedDb {
+            val movieIds = hits
+                .filter { it.type == MediaType.MOVIE }
+                .map(SearchHit::id)
+            val showIds = hits
+                .filter { it.type == MediaType.SHOW }
+                .map(SearchHit::id)
+            val seasonIds = hits
+                .filter { it.type == MediaType.SEASON }
+                .map(SearchHit::id)
+            val episodeIds = hits
+                .filter { it.type == MediaType.EPISODE }
+                .map(SearchHit::id)
+            val otherIds = hits
+                .filter { it.type == MediaType.OTHER }
+                .map(SearchHit::id)
+
+            val movies = Movie
+                .forIds(movieIds)
+                .associateBy { it.id.value }
+            val shows = Show
+                .forIds(showIds)
+                .associateBy { it.id.value }
+            val seasons = Season
+                .forIds(seasonIds)
+                .associateBy { it.id.value }
+            val episodes = Episode
+                .forIds(episodeIds)
+                .associateBy { it.id.value }
+            val others = Other
+                .forIds(otherIds)
+                .associateBy { it.id.value }
+
+            hits.associateWith {
+                when (it.type) {
+                    MediaType.MOVIE -> movies.getValue(it.id)
+                    MediaType.SHOW -> shows.getValue(it.id)
+                    MediaType.SEASON -> seasons.getValue(it.id)
+                    MediaType.EPISODE -> episodes.getValue(it.id)
+                    MediaType.OTHER -> others.getValue(it.id)
+                }
             }
+        }
 
-            add("shows")
-            for (show in shows) {
-                add(show.id)
-                add(show.title)
-                add(show.poster)
+        add("entities")
+        for ((hit, entity) in entities) {
+            add(hit.id)
+            add(hit.type)
+            add(hit.title)
+            add(hit.parentTitle)
+
+            when (entity) {
+                is Movie -> {
+                    add(entity.id)
+                    add(entity.title)
+                    add(entity.description)
+                    add(entity.poster)
+                }
+
+                is Show -> {
+                    add(entity.id)
+                    add(entity.title)
+                    add(entity.description)
+                    add(entity.poster)
+                }
+
+                is Season -> {
+                    add(entity.id)
+                    add(entity.title)
+                    add(entity.description)
+                    add(entity.poster)
+                }
+
+                is Episode -> {
+                    add(entity.id)
+                    add(entity.title)
+                    add(entity.description)
+                    add(entity.still)
+                }
+
+                is Other -> {
+                    add(entity.id)
+                    add(entity.title)
+                }
+
+                else -> error("dead code")
             }
-
-            add("others")
-            for (other in others) {
-                add(other.id)
-                add(other.title)
-            }
-
-            add("user")
-            add(user?.id)
-            add(user?.name)
         }
     }
 
     @RequireAuth
     @Get("/", "text/html")
-    context(principal: Principal)
-    fun getDashboardPage(): Result {
-        lateinit var movies: List<Movie>
-        lateinit var shows: List<Show>
-        lateinit var others: List<Other>
+    context(
+        provider: Provider,
+        principal: Principal,
+        searchIndex: SearchIndex,
+    )
+    fun getDashboardPage(@QueryParameter query: String? = null): Result {
+        val decoded = query?.let { URLDecoder.decode(it, Charsets.UTF_8).trim() }
+        if (decoded != null && decoded.isEmpty())
+            throw PermanentRedirectSignal(ParameterList("location" to "/"))
+
+        val defaultUsername: String? = provider["username"]
 
         val user = sharedDb {
-            movies = Movie
-                .all()
-                .orderBy(MovieTable.title to SortOrder.ASC)
-                .limit(4)
-                .toList()
-
-            shows = Show
-                .all()
-                .orderBy(ShowTable.title to SortOrder.ASC)
-                .limit(4)
-                .toList()
-
-            others =
-                Other
-                    .all()
-                    .orderBy(OtherTable.title to SortOrder.ASC)
-                    .limit(4)
-                    .toList()
-
-            User.findById(principal.id)
+            when (principal.id) {
+                Uuid.NIL -> null
+                else -> User.findById(principal.id)
+                    ?: throw NotFoundSignal()
+            }
         }
 
         return bundle {
@@ -170,80 +299,35 @@ class DashboardRest {
                 body {
                     main {
                         h1 { +"Dashboard" }
-                        h2 { +"Welcome back${if (user != null) ", ${user.name}" else ""}" }
-
-                        if (movies.isNotEmpty()) {
-                            section({ htmlClass = "section" }) {
-                                h3 { +"Movies" }
-
-                                +component(::MediaListComponent) {
-                                    items = movies.map {
-                                        MediaListItem(
-                                            href = "/movie/${it.id}",
-                                            title = it.title,
-                                            thumbnail = { htmlClass, sizes ->
-                                                +component(::ImageComponent) {
-                                                    this.htmlClass = htmlClass
-                                                    this.sizes = sizes
-                                                    this.src = it.poster
-                                                }
-                                            },
-                                        )
+                        h2 {
+                            +"Welcome back${
+                                when (user) {
+                                    null -> when (defaultUsername) {
+                                        null -> ""
+                                        else -> ", $defaultUsername"
                                     }
-                                    end = MediaListItem(
-                                        href = "/movie",
-                                        title = "All movies",
-                                    )
-                                    mode = MediaListMode.GRID
+
+                                    else -> ", ${user.name}"
                                 }
+                            }"
+                        }
+
+                        form({ htmlClass = "query" }) {
+                            input {
+                                type = HtmlInputElementType.TEXT
+                                name = "query"
+                                placeholder = "Search..."
+                                value = decoded
+                            }
+
+                            on("submit") {
+                                emitQuerySubmit()
                             }
                         }
 
-                        if (shows.isNotEmpty()) {
-                            section({ htmlClass = "section" }) {
-                                h3 { +"Shows" }
-
-                                +component(::MediaListComponent) {
-                                    items = shows.map {
-                                        MediaListItem(
-                                            href = "/show/${it.id}",
-                                            title = it.title,
-                                            thumbnail = { htmlClass, sizes ->
-                                                +component(::ImageComponent) {
-                                                    this.htmlClass = htmlClass
-                                                    this.sizes = sizes
-                                                    this.src = it.poster
-                                                }
-                                            },
-                                        )
-                                    }
-                                    end = MediaListItem(
-                                        href = "/show",
-                                        title = "All shows",
-                                    )
-                                    mode = MediaListMode.GRID
-                                }
-                            }
-                        }
-
-                        if (others.isNotEmpty()) {
-                            section({ htmlClass = "section" }) {
-                                h3 { +"Others" }
-
-                                +component(::MediaListComponent) {
-                                    items = others.map {
-                                        MediaListItem(
-                                            href = "/other/${it.id}",
-                                            title = it.title,
-                                        )
-                                    }
-                                    end = MediaListItem(
-                                        href = "/other",
-                                        title = "All others",
-                                    )
-                                    mode = MediaListMode.GRID
-                                }
-                            }
+                        when (decoded) {
+                            null -> renderDefaultDashboard()
+                            else -> renderQueryDashboard(decoded)
                         }
                     }
                 }
@@ -252,11 +336,235 @@ class DashboardRest {
             style {
                 globalStyle()
 
-                define(".section") {
+                define("form.query") {
+                    marginBottom = "var(--space-l)"
+                }
+
+                define("section.section") {
                     marginBottom = "var(--space-xl)"
                 }
             }
+
+            script {
+                emitQuerySelection(true)
+            }
         }.cache()
+    }
+
+    context(_: Bundle)
+    private fun HtmlGenericBuilder.renderDefaultDashboard() {
+        lateinit var movies: List<Movie>
+        lateinit var shows: List<Show>
+        lateinit var others: List<Other>
+
+        sharedDb {
+            movies = Movie
+                .all()
+                .orderBy(MovieTable.title to SortOrder.ASC)
+                .limit(4)
+                .toList()
+
+            shows = Show
+                .all()
+                .orderBy(ShowTable.title to SortOrder.ASC)
+                .limit(4)
+                .toList()
+
+            others =
+                Other
+                    .all()
+                    .orderBy(OtherTable.title to SortOrder.ASC)
+                    .limit(4)
+                    .toList()
+        }
+
+        if (movies.isNotEmpty()) {
+            section({ htmlClass = "section" }) {
+                h3 { +"Movies" }
+
+                +component(::MediaListComponent) {
+                    items = movies.map {
+                        MediaListItem(
+                            href = "/movie/${it.id}",
+                            title = it.title,
+                            thumbnail = { htmlClass, sizes ->
+                                +component(::ImageComponent) {
+                                    this.htmlClass = htmlClass
+                                    this.sizes = sizes
+                                    this.src = it.poster
+                                }
+                            },
+                        )
+                    }
+                    end = MediaListItem(
+                        href = "/movie",
+                        title = "All movies",
+                    )
+                    mode = MediaListMode.GRID
+                }
+            }
+        }
+
+        if (shows.isNotEmpty()) {
+            section({ htmlClass = "section" }) {
+                h3 { +"Shows" }
+
+                +component(::MediaListComponent) {
+                    items = shows.map {
+                        MediaListItem(
+                            href = "/show/${it.id}",
+                            title = it.title,
+                            thumbnail = { htmlClass, sizes ->
+                                +component(::ImageComponent) {
+                                    this.htmlClass = htmlClass
+                                    this.sizes = sizes
+                                    this.src = it.poster
+                                }
+                            },
+                        )
+                    }
+                    end = MediaListItem(
+                        href = "/show",
+                        title = "All shows",
+                    )
+                    mode = MediaListMode.GRID
+                }
+            }
+        }
+
+        if (others.isNotEmpty()) {
+            section({ htmlClass = "section" }) {
+                h3 { +"Others" }
+
+                +component(::MediaListComponent) {
+                    items = others.map {
+                        MediaListItem(
+                            href = "/other/${it.id}",
+                            title = it.title,
+                        )
+                    }
+                    end = MediaListItem(
+                        href = "/other",
+                        title = "All others",
+                    )
+                    mode = MediaListMode.GRID
+                }
+            }
+        }
+    }
+
+    context(_: Bundle, searchIndex: SearchIndex)
+    private fun HtmlGenericBuilder.renderQueryDashboard(decoded: String) {
+        val hits = searchIndex.search(decoded)
+        val entities = sharedDb {
+            val movieIds = hits
+                .filter { it.type == MediaType.MOVIE }
+                .map(SearchHit::id)
+            val showIds = hits
+                .filter { it.type == MediaType.SHOW }
+                .map(SearchHit::id)
+            val seasonIds = hits
+                .filter { it.type == MediaType.SEASON }
+                .map(SearchHit::id)
+            val episodeIds = hits
+                .filter { it.type == MediaType.EPISODE }
+                .map(SearchHit::id)
+            val otherIds = hits
+                .filter { it.type == MediaType.OTHER }
+                .map(SearchHit::id)
+
+            val movies = Movie
+                .forIds(movieIds)
+                .associateBy { it.id.value }
+            val shows = Show
+                .forIds(showIds)
+                .associateBy { it.id.value }
+            val seasons = Season
+                .forIds(seasonIds)
+                .associateBy { it.id.value }
+            val episodes = Episode
+                .forIds(episodeIds)
+                .associateBy { it.id.value }
+            val others = Other
+                .forIds(otherIds)
+                .associateBy { it.id.value }
+
+            hits.associateWith {
+                when (it.type) {
+                    MediaType.MOVIE -> movies.getValue(it.id)
+                    MediaType.SHOW -> shows.getValue(it.id)
+                    MediaType.SEASON -> seasons.getValue(it.id)
+                    MediaType.EPISODE -> episodes.getValue(it.id)
+                    MediaType.OTHER -> others.getValue(it.id)
+                }
+            }
+        }
+
+        +component(::MediaListComponent) {
+            items = entities.map { (hit, entity) ->
+                when (entity) {
+                    is Movie -> MediaListItem(
+                        href = "/movie/${entity.id}",
+                        title = entity.title,
+                        description = entity.description,
+                        thumbnail = { htmlClass, sizes ->
+                            +component(::ImageComponent) {
+                                this.htmlClass = htmlClass
+                                this.sizes = sizes
+                                this.src = entity.poster
+                            }
+                        },
+                    )
+
+                    is Show -> MediaListItem(
+                        href = "/show/${entity.id}",
+                        title = entity.title,
+                        description = entity.description,
+                        thumbnail = { htmlClass, sizes ->
+                            +component(::ImageComponent) {
+                                this.htmlClass = htmlClass
+                                this.sizes = sizes
+                                this.src = entity.poster
+                            }
+                        },
+                    )
+
+                    is Season -> MediaListItem(
+                        href = "/season/${entity.id}",
+                        title = "${hit.parentTitle} - ${entity.title}",
+                        description = entity.description,
+                        thumbnail = { htmlClass, sizes ->
+                            +component(::ImageComponent) {
+                                this.htmlClass = htmlClass
+                                this.sizes = sizes
+                                this.src = entity.poster
+                            }
+                        },
+                    )
+
+                    is Episode -> MediaListItem(
+                        href = "/episode/${entity.id}",
+                        title = "${hit.parentTitle} - ${entity.title}",
+                        description = entity.description,
+                        thumbnail = { htmlClass, sizes ->
+                            +component(::ImageComponent) {
+                                this.htmlClass = htmlClass
+                                this.sizes = sizes
+                                this.src = entity.still
+                            }
+                        },
+                    )
+
+                    is Other -> MediaListItem(
+                        href = "/other/${entity.id}",
+                        title = entity.title,
+                    )
+
+                    else -> error("dead code")
+                }
+            }
+            mode = MediaListMode.LIST
+        }
     }
 
     @Handle(UnauthorizedSignal::class)
@@ -311,6 +619,42 @@ class DashboardRest {
             }
         }.cache(signal.code, signal.text)
     }
+
+    @Handle(ForbiddenSignal::class)
+    fun handleForbiddenSignal(
+        request: Request,
+        signal: ForbiddenSignal,
+    ): Result {
+        val pathname = when (val target = request.target) {
+            is OriginRequestTarget -> target.path
+            else -> null
+        }
+
+        return bundle {
+            html {
+                head {
+                    meta(charset = "utf-8")
+                    meta(name = "viewport", content = "width=device-width, initial-scale=1.0")
+                    link(rel = "manifest", href = "/manifest.json")
+                    title("Forbidden")
+                }
+
+                body {
+                    main {
+                        h1 { +"403" }
+                        h2 { +"Forbidden" }
+
+                        p { +"The requested resource '$pathname' is not accessible to the current user." }
+                        p { a({ href = "/" }) { +"Dashboard" } }
+                    }
+                }
+            }
+
+            style {
+                globalStyle()
+            }
+        }.cache(signal.code, signal.text)
+    }
 }
 
 fun resource(name: String): Result {
@@ -338,7 +682,7 @@ fun Bundle.cache(statusCode: Int = 200, statusText: String = "OK"): Result =
         value = toString(),
     )
 
-fun <T> CssBuilder<T>.globalStyle() {
+fun CssBuilder<*>.globalStyle() {
     define(":root") {
         this["--color-foreground"] = "#eee"
         this["--color-background"] = "#333"
@@ -508,7 +852,7 @@ fun <T> CssBuilder<T>.globalStyle() {
     }
 }
 
-fun <T> JsNodeBuilder<T>.emitQuerySubmit() {
+fun JsNodeBuilder<*>.emitQuerySubmit() {
     val input = jsConst("input", document.querySelector("input[name=\"query\"]"))
     val inputElement = HTMLElementProxy(input)
 
@@ -524,27 +868,51 @@ fun <T> JsNodeBuilder<T>.emitQuerySubmit() {
     )
 }
 
-fun <T> JsNodeBuilder<T>.emitQuerySelection() {
+fun JsNodeBuilder<*>.jsIfOptionalElse(
+    condition: JsExpression,
+    thenBlock: JsNodesBuilder.() -> Unit,
+    elseBlock: (JsNodesBuilder.() -> Unit)?,
+) {
+    val thenNodes = JsNodesBuilder().apply(thenBlock).build()
+    val elseNodes = elseBlock?.let { JsNodesBuilder().apply(it).build() }
+
+    emit(
+        JsIfElse(
+            condition,
+            JsBlock(thenNodes),
+            elseNodes?.let { JsBlock(it) },
+        )
+    )
+}
+
+fun JsNodeBuilder<*>.emitQuerySelection(initial: Boolean = false) {
     val input = jsConst("input", document.querySelector("input[name=\"query\"]"))
     val inputElement = HTMLElementProxy(input)
 
     val selection = jsConst("selection", window.sessionStorage.getItem("query.selection"))
 
-    jsIf(selection sne JsNull) {
-        emit(window.sessionStorage.removeItem("query.selection"))
+    jsIfOptionalElse(
+        selection sne JsNull,
+        thenBlock = {
+            emit(window.sessionStorage.removeItem("query.selection"))
 
-        val parsed = jsConst("parsed", json.parse(selection))
+            val parsed = jsConst("parsed", json.parse(selection))
 
-        val start = parsed["start"]
-        val end = parsed["end"]
-        val direction = parsed["direction"]
+            val start = parsed["start"]
+            val end = parsed["end"]
+            val direction = parsed["direction"]
 
-        emit(inputElement.focus())
-        emit(input["setSelectionRange"](start, end, direction))
-    }
+            emit(inputElement.focus())
+            emit(input["setSelectionRange"](start, end, direction))
+        },
+        elseBlock = when {
+            initial -> ({ emit(inputElement.focus()) })
+            else -> null
+        },
+    )
 }
 
-fun <T> JsNodeBuilder<T>.emitPlayback(
+fun JsNodeBuilder<*>.emitPlayback(
     resource: String,
     extra: Boolean,
     id: Uuid,
