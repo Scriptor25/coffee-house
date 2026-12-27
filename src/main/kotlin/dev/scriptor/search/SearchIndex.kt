@@ -283,30 +283,21 @@ class SearchIndex(path: Path) : AutoCloseable {
         val builder = BooleanQuery.Builder()
 
         for (token in tokens) {
-            val tokenBuilder = BooleanQuery.Builder()
-
-            for (size in 3..token.length) {
-                val subtokenBuilder = BooleanQuery.Builder()
-
-                for (start in 0..token.length - size) {
-                    val gram = token.substring(start, start + size)
-
-                    subtokenBuilder.add(
-                        TermQuery(Term(field, gram)),
-                        BooleanClause.Occur.MUST,
-                    )
+            val chunks = buildList {
+                var start = 0
+                while (start + 64 < token.length) {
+                    add(token.substring(start, start + 64))
+                    start += 64
                 }
+                add(token.substring(start))
+            }.distinct()
 
-                tokenBuilder.add(
-                    subtokenBuilder.build(),
+            for (chunk in chunks) {
+                builder.add(
+                    TermQuery(Term(field, chunk)),
                     BooleanClause.Occur.MUST,
                 )
             }
-
-            builder.add(
-                tokenBuilder.build(),
-                BooleanClause.Occur.MUST,
-            )
         }
 
         return builder.build()
