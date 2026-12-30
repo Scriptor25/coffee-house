@@ -21,6 +21,7 @@ sealed interface TranscodingTask {
     val media: Media
     val path: Path
     val strategy: HlsStrategy
+    val segmentType: HlsSegmentType
 
     context(_: Logger)
     fun master(): HlsPlaylist? {
@@ -71,10 +72,15 @@ sealed interface TranscodingTask {
             attributes = listOf(null to "VOD"),
         )
 
-        val extXMap = HlsPlaylistEntry(
-            name = HlsPlaylistEntry.EXT_X_MAP,
-            attributes = listOf("URI" to "\"init_$name.mp4\""),
-        )
+        val extXMap = when (segmentType) {
+            HlsSegmentType.MPEGTS -> null
+
+            HlsSegmentType.FMP4 ->
+                HlsPlaylistEntry(
+                    name = HlsPlaylistEntry.EXT_X_MAP,
+                    attributes = listOf("URI" to "\"init_$name.mp4\""),
+                )
+        }
 
         val extInfCurrent = playlist.filter(HlsPlaylistEntry.EXT_INF)
 
@@ -98,7 +104,7 @@ sealed interface TranscodingTask {
                                 null to "%.6f".format(Locale.ROOT, duration),
                                 null to null,
                             ),
-                            value = "segment${extInfCurrent.size + index}.mp4"
+                            value = "segment${extInfCurrent.size + index}.${segmentType.extension}"
                         )
                     }
                 }
@@ -117,7 +123,7 @@ sealed interface TranscodingTask {
                 this += extXMediaSequence
                 extXIndependentSegments?.let(this::add)
                 this += extXPlaylistType
-                this += extXMap
+                extXMap?.let(this::add)
                 this += extInf
                 this += extXEndList
             }
@@ -125,8 +131,11 @@ sealed interface TranscodingTask {
     }
 
     context(_: Logger)
-    fun segment(name: String, segment: String): Path? =
-        waitFor(path / name / "$segment.mp4")
+    fun segment(name: String, segment: String, extension: String): Path? =
+        when {
+            segmentType.extension == extension -> waitFor(path / name / "$segment.$extension")
+            else -> null
+        }
 
     context(log: Logger)
     fun waitFor(path: Path): Path?
@@ -136,6 +145,7 @@ data class CachedTranscodingTask(
     override val media: Media,
     override val path: Path,
     override val strategy: HlsStrategy,
+    override val segmentType: HlsSegmentType,
 ) : TranscodingTask {
 
     context(log: Logger)
@@ -147,6 +157,7 @@ data class NewTranscodingTask(
     override val media: Media,
     override val path: Path,
     override val strategy: HlsStrategy,
+    override val segmentType: HlsSegmentType,
     val group: ThreadGroup,
     val outputs: List<Output>,
     val ffmpeg: String,
@@ -242,6 +253,7 @@ data class NewTranscodingTask(
             audioPipelines,
             subtitlePipelines,
             strategy,
+            segmentType,
         ).build()
 
         val code = start(command, "process-$id") {

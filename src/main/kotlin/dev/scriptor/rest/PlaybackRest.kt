@@ -40,7 +40,7 @@ class PlaybackRest {
         return media[index]
     }
 
-    private fun stream(range: RangeHeader?, path: Path): Result {
+    private fun stream(range: RangeHeader?, path: Path, type: String): Result {
         val channel = FileChannel.open(path)
 
         if (range == null) {
@@ -60,6 +60,7 @@ class PlaybackRest {
             throw RangeNotSatisfiableSignal(headers)
         }
 
+        headers["content-type"] = type
         headers["content-length"] = (end + 1L - begin).toString()
         headers["content-range"] = "bytes $begin-$end/$total"
 
@@ -128,7 +129,7 @@ class PlaybackRest {
         ).serialize()
     }
 
-    @Get("/[id]/[index]", "video/*")
+    @Get("/[id]/[index]")
     context(_: PlaybackContext)
     fun getStream(
         @PathParameter id: Uuid,
@@ -137,7 +138,7 @@ class PlaybackRest {
     ): Result {
         val item = item(id, index)
 
-        return stream(range, item.path)
+        return stream(range, item.path, item.type)
     }
 
     @Get("/[id]/[index]/master.m3u8", "application/vnd.apple.mpegurl")
@@ -189,7 +190,7 @@ class PlaybackRest {
         return playlist.serialize()
     }
 
-    @Get("/[id]/[index]/[name]/[segment].mp4", "video/mp4")
+    @Get("/[id]/[index]/[name]/[segment].[extension]")
     context(
         _: Logger,
         _: PlaybackContext,
@@ -200,15 +201,22 @@ class PlaybackRest {
         @PathParameter index: Int,
         @PathParameter name: String,
         @PathParameter segment: String,
+        @PathParameter extension: String,
         @Header range: RangeHeader? = null,
     ): Result {
         val item = item(id, index)
 
         val task = transcoding.task(item)
-        val path = task.segment(name, segment)
+        val path = task.segment(name, segment, extension)
             ?: throw NotFoundSignal()
 
-        return stream(range, path)
+        val type = when (extension) {
+            "mp4" -> "video/mp4"
+            "ts" -> "video/mp2t"
+            else -> error("dead code")
+        }
+
+        return stream(range, path, type)
     }
 
     @Get("/[id]/[index]/chapters.json", "application/json")

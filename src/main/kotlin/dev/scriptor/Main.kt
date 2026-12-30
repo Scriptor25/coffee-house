@@ -136,10 +136,11 @@ fun main() {
 
     val targetVideoCodec = env["TARGET_VIDEO_CODEC"]?.lowercase() ?: "h264"
     val targetAudioCodec = env["TARGET_AUDIO_CODEC"]?.lowercase() ?: "aac"
-    val targetSubtitleCodec = env["TARGET_SUBTITLE_CODEC"]?.lowercase() ?: "webvtt"
+    val targetSubtitleCodec = env["TARGET_SUBTITLE_CODEC"]?.lowercase() ?: "dvb_subtitle"
 
     val forceSoftwareDecode = env["FORCE_SOFTWARE_DECODE"]?.split(",").orEmpty().toSet()
     val strategy = env["HLS_STRATEGY"]?.let { HlsStrategy.valueOf(it.uppercase()) } ?: HlsStrategy.PARTIAL
+    val segmentType = env["HLS_SEGMENT_TYPE"]?.let { HlsSegmentType.valueOf(it.uppercase()) } ?: HlsSegmentType.FMP4
 
     val ffmpeg = env["FFMPEG"] ?: "ffmpeg"
     val ffprobe = env["FFPROBE"] ?: "ffprobe"
@@ -287,6 +288,7 @@ fun main() {
             CodecId(targetSubtitleCodec),
             forceSoftwareDecode,
             strategy,
+            segmentType,
         ),
     )
     provider.set(transcoding)

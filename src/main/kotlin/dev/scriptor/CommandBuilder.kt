@@ -23,6 +23,7 @@ class CommandBuilder(
     val audioPipelines: Map<Int, AudioPipeline>,
     val subtitlePipelines: Map<Int, SubtitlePipeline>,
     val strategy: HlsStrategy,
+    val segmentType: HlsSegmentType,
 ) {
     fun build(): List<String> = buildList {
         this += listOf(
@@ -309,10 +310,29 @@ class CommandBuilder(
 
         val flags = when (strategy) {
             HlsStrategy.PARTIAL, HlsStrategy.VIRTUAL_KEYFRAMES ->
-                "independent_segments+temp_file"
+                arrayOf(
+                    "-hls_flags", "independent_segments+temp_file",
+                )
 
             HlsStrategy.VIRTUAL ->
-                "split_by_time+temp_file"
+                arrayOf(
+                    "-hls_flags", "split_by_time+temp_file",
+                )
+        }
+
+        val segments = when (segmentType) {
+            HlsSegmentType.MPEGTS ->
+                arrayOf(
+                    "-hls_segment_type", "mpegts",
+                    "-hls_segment_filename", (cache / "%v" / "segment%d.ts").absolutePathString(),
+                )
+
+            HlsSegmentType.FMP4 ->
+                arrayOf(
+                    "-hls_segment_type", "fmp4",
+                    "-hls_fmp4_init_filename", "init_%v.mp4",
+                    "-hls_segment_filename", (cache / "%v" / "segment%d.mp4").absolutePathString(),
+                )
         }
 
         return listOf(
@@ -324,10 +344,8 @@ class CommandBuilder(
             "-start_at_zero",
             "-hls_time", "6",
             "-hls_list_size", "0",
-            "-hls_flags", flags,
-            "-hls_segment_type", "fmp4",
-            "-hls_fmp4_init_filename", "init_%v.mp4",
-            "-hls_segment_filename", (cache / "%v" / "segment%d.mp4").absolutePathString(),
+            *flags,
+            *segments,
             (cache / "%v" / "index.m3u8").absolutePathString(),
         )
     }

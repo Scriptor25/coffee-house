@@ -72,6 +72,8 @@ fun walkFileTree(log: Logger, root: Path): Nodes {
     root.visitFileTree(followLinks = true) {
         onPreVisitDirectory { directory, _ ->
             when {
+                directory.name.startsWith('.') -> FileVisitResult.SKIP_SUBTREE
+
                 moviesPath != null -> when {
                     moviePath == null -> {
                         val metadata = directory / "metadata.json"
@@ -175,6 +177,7 @@ fun walkFileTree(log: Logger, root: Path): Nodes {
 
         onVisitFile { file, _ ->
             when {
+                file.name.startsWith('.') -> FileVisitResult.CONTINUE
                 file.extension == "json" -> Unit
 
                 extraPath != null -> movieExtra.add(file)

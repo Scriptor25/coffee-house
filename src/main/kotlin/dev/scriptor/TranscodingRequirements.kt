@@ -10,4 +10,5 @@ data class TranscodingRequirements(
     val subtitle: CodecId,
     val forceSoftwareDecode: Set<String>,
     val strategy: HlsStrategy,
+    val segmentType: HlsSegmentType,
 )

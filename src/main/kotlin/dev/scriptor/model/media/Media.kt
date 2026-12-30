@@ -59,6 +59,7 @@ fun Table.path(name: String): Column<Path> = registerColumn(
 
 object MediaTable : UuidTable("media") {
     val path = path("path").uniqueIndex()
+    val type = text("type")
     val size = long("size")
     val title = text("title")
     val createdAt = instant("created_at")
@@ -76,6 +77,9 @@ class Media(id: EntityID<Uuid>) : UuidEntity(id) {
 
     @JsonProperty
     var path by MediaTable.path
+
+    @JsonProperty
+    var type by MediaTable.type
 
     @JsonProperty
     var size by MediaTable.size

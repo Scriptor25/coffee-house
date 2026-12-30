@@ -141,6 +141,8 @@ fun getFileMetadata(path: Path) {
         else -> sharedDb { media.delete() }
     }
 
+    val type = Files.probeContentType(path) ?: error("failed to get content type for '$path'")
+
     val attributes = Files.readAttributes(path, BasicFileAttributes::class.java)
 
     val createdAt = attributes.creationTime().toInstant().toKotlinInstant()
@@ -166,6 +168,7 @@ fun getFileMetadata(path: Path) {
         sharedDb {
             Media.new {
                 this.path = path
+                this.type = type
                 this.size = 0
                 this.title = path.name
                 this.createdAt = createdAt
@@ -174,7 +177,7 @@ fun getFileMetadata(path: Path) {
             }
         }
 
-        log.warning("failed to get metadata for $path")
+        log.warning("failed to get metadata for '$path'")
         return
     }
 
@@ -187,6 +190,7 @@ fun getFileMetadata(path: Path) {
     val media = sharedDb {
         Media.new {
             this.path = path
+            this.type = type
             this.size = size
             this.title = title
             this.createdAt = createdAt

@@ -57,33 +57,6 @@ class TranscodingManager(
             Variant.Scale("360p", 640, 360, 750_000L, Profile.LOW),
             Variant.Scale("144p", 256, 144, 300_000L, Profile.POTATO),
         )
-
-        val bitmap = setOf(
-            CodecId("dvb_subtitle"),
-            CodecId("dvd_subtitle"),
-            CodecId("hdmv_pgs_subtitle"),
-            CodecId("xsub"),
-        )
-
-        val text = setOf(
-            CodecId("ass"),
-            CodecId("ssa"),
-            CodecId("jacosub"),
-            CodecId("microdvd"),
-            CodecId("mov_text"),
-            CodecId("mpl2"),
-            CodecId("pjs"),
-            CodecId("realtext"),
-            CodecId("sami"),
-            CodecId("srt"),
-            CodecId("subrip"),
-            CodecId("subviewer"),
-            CodecId("subviewer1"),
-            CodecId("text"),
-            CodecId("ttml"),
-            CodecId("vplayer"),
-            CodecId("webvtt"),
-        )
     }
 
     private val group = ThreadGroup("transcoding")
@@ -332,14 +305,11 @@ class TranscodingManager(
                         }
                     }
 
-                    for (subtitle in media.subtitles) {
-                        if (CodecId(subtitle.codec) !in text)
-                            continue
-
-                        subtitle(subtitle) {
-                            transcode()
-                        }
-                    }
+                    // for (subtitle in media.subtitles) {
+                    //     subtitle(subtitle) {
+                    //         transcode()
+                    //     }
+                    // }
                 }
 
                 else -> {
@@ -367,14 +337,11 @@ class TranscodingManager(
                         }
                     }
 
-                    for (subtitle in media.subtitles) {
-                        if (CodecId(subtitle.codec) !in text)
-                            continue
-
-                        subtitle(subtitle) {
-                            copy()
-                        }
-                    }
+                    // for (subtitle in media.subtitles) {
+                    //     subtitle(subtitle) {
+                    //         copy()
+                    //     }
+                    // }
                 }
             }
         }
@@ -811,6 +778,7 @@ class TranscodingManager(
             media,
             path,
             requirements.strategy,
+            requirements.segmentType,
             group,
             outputs,
             ffmpeg,
@@ -847,6 +815,7 @@ class TranscodingManager(
                         media,
                         entry.path,
                         requirements.strategy,
+                        requirements.segmentType,
                     )
 
                 else ->
