@@ -92,6 +92,7 @@ class EpisodePageRest {
                                 sizes = "(max-width:  768px) 100vw, 30vw"
                                 src = episode.still
                                 noFallback = true
+                                eager = true
                             }
 
                             div({ htmlClass = "description" }) {

@@ -314,6 +314,7 @@ class ShowPageRest {
                             htmlClass = "backdrop"
                             sizes = "100vw"
                             src = show.backdrop
+                            eager = true
                         }
 
                         +component(::ImageComponent) {
@@ -321,6 +322,7 @@ class ShowPageRest {
                             sizes = "200px"
                             src = show.poster
                             noFallback = true
+                            eager = true
                         }
                     }
 

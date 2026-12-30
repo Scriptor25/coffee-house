@@ -95,6 +95,7 @@ class SeasonPageRest {
                                 sizes = "(max-width:  768px) 100vw, 30vw"
                                 src = season.poster
                                 noFallback = true
+                                eager = true
                             }
 
                             div {

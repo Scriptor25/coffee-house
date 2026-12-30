@@ -14,6 +14,7 @@ class ImageComponent : Component {
     var sizes: String? = null
     var src: List<ImageMetadata> = emptyList()
     var noFallback: Boolean = false
+    var eager: Boolean = false
 
     context(bundle: Bundle)
     override fun build(): Node? {
@@ -54,6 +55,7 @@ class ImageComponent : Component {
         }
 
         attributes += Attribute("srcset", AttributeValue.StringValue(srcset))
+        attributes += Attribute("loading", AttributeValue.StringValue(if (eager) "eager" else "lazy"))
 
         return HtmlElement(
             true,

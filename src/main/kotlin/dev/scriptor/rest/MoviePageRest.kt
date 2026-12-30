@@ -223,6 +223,7 @@ class MoviePageRest {
                             htmlClass = "backdrop"
                             sizes = "100vw"
                             src = movie.backdrop
+                            eager = true
                         }
 
                         +component(::ImageComponent) {
@@ -230,6 +231,7 @@ class MoviePageRest {
                             sizes = "200px"
                             src = movie.poster
                             noFallback = true
+                            eager = true
                         }
                     }
 
