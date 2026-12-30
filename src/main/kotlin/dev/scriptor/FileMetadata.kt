@@ -140,7 +140,7 @@ fun getFileMetadata(path: Path) {
         else -> sharedDb { media.delete() }
     }
 
-    val type = Files.probeContentType(path) ?: error("failed to get content type for '$path'")
+    val type = Files.probeContentType(path) ?: "*/*"
 
     val attributes = Files.readAttributes(path, BasicFileAttributes::class.java)
 
