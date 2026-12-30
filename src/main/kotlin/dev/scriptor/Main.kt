@@ -264,6 +264,7 @@ fun main() {
             ShowTable,
             SeasonTable,
             EpisodeTable,
+            EpisodeMediaTable,
 
             ParentGroupTable,
             GroupTable,

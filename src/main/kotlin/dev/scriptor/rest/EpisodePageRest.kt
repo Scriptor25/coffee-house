@@ -109,7 +109,6 @@ class EpisodePageRest {
                                                 false,
                                                 episode.id.value,
                                                 episode.title,
-                                                "0/master.m3u8",
                                             )
                                         }
                                     }

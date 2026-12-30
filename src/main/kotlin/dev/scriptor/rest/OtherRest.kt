@@ -40,7 +40,12 @@ class OtherRest {
         val other = sharedDb { Other.findById(id) }
             ?: throw NotFoundSignal()
 
-        val item = sharedDb { PlaybackItem(other.media.id.value, other.title) }
+        val item = sharedDb {
+            PlaybackItem(
+                other.media.id.value,
+                other.title,
+            )
+        }
 
         return context.createPlayback(
             principal.id,

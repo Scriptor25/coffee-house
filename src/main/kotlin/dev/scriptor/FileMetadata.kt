@@ -11,7 +11,6 @@ import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import java.util.logging.Logger
 import kotlin.io.path.absolutePathString
-import kotlin.io.path.name
 import kotlin.io.path.nameWithoutExtension
 import kotlin.time.toKotlinInstant
 
@@ -170,7 +169,7 @@ fun getFileMetadata(path: Path) {
                 this.path = path
                 this.type = type
                 this.size = 0
-                this.title = path.name
+                this.title = path.nameWithoutExtension
                 this.createdAt = createdAt
                 this.modifiedAt = modifiedAt
                 this.duration = 0.0
@@ -185,14 +184,13 @@ fun getFileMetadata(path: Path) {
 
     val size = node.format.size.toLong()
     val duration = node.format.duration.toDouble()
-    val title = /* node.format.tags.title ?: */path.nameWithoutExtension
 
     val media = sharedDb {
         Media.new {
             this.path = path
             this.type = type
             this.size = size
-            this.title = title
+            this.title = path.nameWithoutExtension
             this.createdAt = createdAt
             this.modifiedAt = modifiedAt
             this.duration = duration

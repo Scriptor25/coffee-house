@@ -25,12 +25,30 @@ class EpisodeRest {
         val episode = sharedDb { Episode.findById(id) }
             ?: throw NotFoundSignal()
 
-        val item = sharedDb { PlaybackItem(episode.media.id.value, episode.title) }
+        val items = sharedDb {
+            val parts = episode.parts.toList()
+
+            when (parts.size) {
+                1 -> listOf(
+                    PlaybackItem(
+                        parts.single().id.value,
+                        episode.title,
+                    ),
+                )
+
+                else -> parts.mapIndexed { index, media ->
+                    PlaybackItem(
+                        media.id.value,
+                        "${episode.title} - Part ${index + 1}",
+                    )
+                }
+            }
+        }
 
         return context.createPlayback(
             principal.id,
             episode.title,
-            listOf(item),
+            items,
         )
     }
 }

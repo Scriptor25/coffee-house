@@ -43,7 +43,27 @@ class SeasonRest {
         val season = sharedDb { Season.findById(id) }
             ?: throw NotFoundSignal()
 
-        val items = sharedDb { season.episodes.map { PlaybackItem(it.media.id.value, it.title) } }
+        val items = sharedDb {
+            season.episodes.flatMap { episode ->
+                val parts = episode.parts.toList()
+
+                when (parts.size) {
+                    1 -> listOf(
+                        PlaybackItem(
+                            parts.single().id.value,
+                            episode.title,
+                        )
+                    )
+
+                    else -> parts.mapIndexed { index, media ->
+                        PlaybackItem(
+                            media.id.value,
+                            "${episode.title} - Part ${index + 1}",
+                        )
+                    }
+                }
+            }
+        }
 
         return context.createPlayback(
             principal.id,

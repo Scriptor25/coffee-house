@@ -13,7 +13,8 @@ data class MovieNode(
 )
 
 data class EpisodeNode(
-    val path: Path,
+    val name: String,
+    val parts: List<Path>,
     val metadata: Path?,
 )
 
@@ -42,163 +43,194 @@ data class Nodes(
     val paths: List<Path>
         get() = buildList {
             this += movies.flatMap { movie -> movie.items + movie.extra }
-            this += shows.flatMap { show -> show.seasons.flatMap { season -> season.episodes.map(EpisodeNode::path) } }
+            this += shows.flatMap { show -> show.seasons.flatMap { season -> season.episodes.flatMap(EpisodeNode::parts) } }
             this += others.map(OtherNode::path)
         }
 }
 
+private class MovieBuilder(
+    val path: Path,
+    val metadata: Path?,
+    val items: MutableList<Path> = mutableListOf(),
+    val extra: MutableList<Path> = mutableListOf(),
+) {
+    fun build() = MovieNode(
+        path,
+        metadata,
+        items,
+        extra,
+    )
+}
+
+private class EpisodeBuilder(
+    val name: String,
+    val metadata: Path?,
+    val parts: MutableList<Pair<Int, Path>> = mutableListOf(),
+) {
+    fun build() = EpisodeNode(
+        name,
+        parts.sortedBy { it.first }.map { it.second },
+        metadata,
+    )
+}
+
+private class SeasonBuilder(
+    val path: Path,
+    val metadata: Path?,
+    val episodes: MutableMap<String, EpisodeBuilder> = mutableMapOf(),
+) {
+    fun build() = SeasonNode(
+        path,
+        metadata,
+        episodes.values.map(EpisodeBuilder::build),
+    )
+}
+
+private class ShowBuilder(
+    val path: Path,
+    val metadata: Path?,
+    val seasons: MutableList<SeasonBuilder> = mutableListOf(),
+) {
+    fun build() = ShowNode(
+        path,
+        metadata,
+        seasons.map(SeasonBuilder::build),
+    )
+}
+
+private val PART_REGEX = """^(.*?)\s+-\s+[Pp]art\s+(\d+)$""".toRegex()
+
 fun walkFileTree(log: Logger, root: Path): Nodes {
-    var moviesPath: Path? = null
-    var moviePath: Path? = null
-    var extraPath: Path? = null
+    // /
+    // +- movies
+    // |  +- <movie>
+    // |  |  +- metadata.json          -> movie metadata
+    // |  |  +- <item>
+    // +- shows
+    // |  +- <show>
+    // |  |  +- metadata.json          -> show metadata
+    // |  |  +- <season>
+    // |  |  |  +- metadata.json       -> season metadata
+    // |  |  |  +- <season>.json       -> episode metadata
+    // |  |  |  +- <season>.*          -> episode part 0
+    // |  |  |  +- <season> - Part X.* -> episode part X
+    // +- <other>.*                    -> other
+    // +- <other>.json                 -> other metadata
 
-    var showsPath: Path? = null
-    var showPath: Path? = null
-    var seasonPath: Path? = null
-
-    lateinit var movieNode: MovieNode
-    lateinit var movieItems: MutableList<Path>
-    lateinit var movieExtra: MutableList<Path>
-
-    lateinit var showNode: ShowNode
-    lateinit var showSeasons: MutableList<SeasonNode>
-    lateinit var seasonNode: SeasonNode
-    lateinit var seasonEpisodes: MutableList<EpisodeNode>
-
-    val movies = mutableListOf<MovieNode>()
-    val shows = mutableListOf<ShowNode>()
+    val movies = mutableListOf<MovieBuilder>()
+    val shows = mutableListOf<ShowBuilder>()
     val others = mutableListOf<OtherNode>()
+
+    val movieLookup = mutableMapOf<Path, MovieBuilder>()
+    val showLookup = mutableMapOf<Path, ShowBuilder>()
+    val seasonLookup = mutableMapOf<Path, SeasonBuilder>()
 
     root.visitFileTree(followLinks = true) {
         onPreVisitDirectory { directory, _ ->
-            when {
-                directory.name.startsWith('.') -> FileVisitResult.SKIP_SUBTREE
+            if (directory.name.startsWith('.')) {
+                FileVisitResult.SKIP_SUBTREE
+            } else {
+                val relative = root.relativize(directory)
+                val depth = relative.nameCount
 
-                moviesPath != null -> when {
-                    moviePath == null -> {
-                        val metadata = directory / "metadata.json"
+                when (depth) {
+                    1 -> Unit
 
-                        moviePath = directory
-                        movieItems = mutableListOf()
-                        movieExtra = mutableListOf()
-                        movieNode = MovieNode(
-                            directory,
-                            metadata.takeIf(Path::exists),
-                            movieItems,
-                            movieExtra,
-                        )
-                        FileVisitResult.CONTINUE
+                    2 -> when (relative.getName(0).toString().lowercase()) {
+                        "movies" -> {
+                            val builder = MovieBuilder(
+                                directory,
+                                (directory / "metadata.json").takeIf(Path::exists),
+                            )
+
+                            movies += builder
+                            movieLookup[directory] = builder
+                        }
+
+                        "shows" -> {
+                            val builder = ShowBuilder(
+                                directory,
+                                (directory / "metadata.json").takeIf(Path::exists),
+                            )
+
+                            shows += builder
+                            showLookup[directory] = builder
+                        }
                     }
 
-                    extraPath == null -> {
-                        extraPath = directory
-                        FileVisitResult.CONTINUE
+                    3 -> when (val show = showLookup[directory.parent]) {
+                        null -> Unit
+                        else -> {
+                            val builder = SeasonBuilder(
+                                directory,
+                                (directory / "metadata.json").takeIf(Path::exists),
+                            )
+
+                            show.seasons += builder
+                            seasonLookup[directory] = builder
+                        }
                     }
-
-                    else -> FileVisitResult.CONTINUE
                 }
 
-                showsPath != null -> when {
-                    showPath == null -> {
-                        val metadata = directory / "metadata.json"
-
-                        showPath = directory
-                        showSeasons = mutableListOf()
-                        showNode = ShowNode(
-                            directory,
-                            metadata.takeIf(Path::exists),
-                            showSeasons,
-                        )
-                        FileVisitResult.CONTINUE
-                    }
-
-                    seasonPath == null -> {
-                        val metadata = directory / "metadata.json"
-
-                        seasonPath = directory
-                        seasonEpisodes = mutableListOf()
-                        seasonNode = SeasonNode(
-                            directory,
-                            metadata.takeIf(Path::exists),
-                            seasonEpisodes,
-                        )
-                        FileVisitResult.CONTINUE
-                    }
-
-                    else -> FileVisitResult.CONTINUE
-                }
-
-                directory.name.equals("movies", true) -> {
-                    moviesPath = directory
-                    FileVisitResult.CONTINUE
-                }
-
-                directory.name.equals("shows", true) -> {
-                    showsPath = directory
-                    FileVisitResult.CONTINUE
-                }
-
-                else -> FileVisitResult.CONTINUE
+                FileVisitResult.CONTINUE
             }
-        }
-
-        onPostVisitDirectory { directory, exception ->
-            if (exception != null) {
-                log.warning("error when visiting directory $directory: ${exception.stackTraceToString()}")
-            }
-
-            when (directory) {
-                moviesPath -> moviesPath = null
-
-                moviePath -> {
-                    movies.add(movieNode)
-                    moviePath = null
-                }
-
-                extraPath -> extraPath = null
-
-                showsPath -> showsPath = null
-
-                showPath -> {
-                    shows.add(showNode)
-                    showPath = null
-                }
-
-                seasonPath -> {
-                    showSeasons.add(seasonNode)
-                    seasonPath = null
-                }
-
-                else -> Unit
-            }
-
-            FileVisitResult.CONTINUE
         }
 
         onVisitFile { file, _ ->
-            when {
-                file.name.startsWith('.') -> FileVisitResult.CONTINUE
-                file.extension == "json" -> Unit
+            if (!file.name.startsWith('.') &&
+                !file.extension.equals("json", ignoreCase = true)
+            ) {
+                val relative = root.relativize(file)
+                val depth = relative.nameCount
 
-                extraPath != null -> movieExtra.add(file)
-                moviePath != null -> movieItems.add(file)
+                when {
+                    depth >= 3 && relative.getName(0).toString().equals("movies", ignoreCase = true) -> {
+                        val moviePath = root / relative.subpath(0, 2)
+                        when (val movie = movieLookup[moviePath]) {
+                            null -> Unit
+                            else -> when {
+                                depth == 3 && file.name.startsWith(movie.path.name, ignoreCase = true) ->
+                                    movie.items.add(file)
 
-                seasonPath != null -> {
-                    val metadata = file.parent / (file.nameWithoutExtension + ".json")
+                                else ->
+                                    movie.extra.add(file)
+                            }
+                        }
+                    }
 
-                    seasonEpisodes += EpisodeNode(
-                        file,
-                        metadata.takeIf(Path::exists),
-                    )
-                }
+                    depth == 4 && relative.getName(0).toString().equals("shows", ignoreCase = true) -> {
+                        when (val season = seasonLookup[file.parent]) {
+                            null -> Unit
+                            else -> {
+                                val filename = file.nameWithoutExtension
+                                val match = PART_REGEX.matchEntire(filename)
 
-                else -> {
-                    val metadata = file.parent / (file.nameWithoutExtension + ".json")
+                                val episodeName = match?.groupValues?.get(1)
+                                    ?.takeIf(String::isNotEmpty)
+                                    ?: filename
 
-                    others += OtherNode(
-                        file,
-                        metadata.takeIf(Path::exists),
-                    )
+                                val partNumber = match?.groupValues?.get(2)
+                                    ?.toIntOrNull()
+                                    ?: 0
+
+                                val episode = season.episodes.getOrPut(episodeName.lowercase()) {
+                                    EpisodeBuilder(
+                                        episodeName,
+                                        (file.parent / "$episodeName.json").takeIf(Path::exists),
+                                    )
+                                }
+
+                                episode.parts += partNumber to file
+                            }
+                        }
+                    }
+
+                    else -> {
+                        others += OtherNode(
+                            file,
+                            (file.parent / "${file.nameWithoutExtension}.json").takeIf(Path::exists),
+                        )
+                    }
                 }
             }
 
@@ -210,11 +242,19 @@ fun walkFileTree(log: Logger, root: Path): Nodes {
 
             FileVisitResult.CONTINUE
         }
+
+        onPostVisitDirectory { directory, exception ->
+            if (exception != null) {
+                log.warning("error when visiting directory $directory: ${exception.stackTraceToString()}")
+            }
+
+            FileVisitResult.CONTINUE
+        }
     }
 
     return Nodes(
-        movies,
-        shows,
+        movies.map(MovieBuilder::build),
+        shows.map(ShowBuilder::build),
         others,
     )
 }

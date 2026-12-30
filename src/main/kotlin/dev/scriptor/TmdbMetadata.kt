@@ -14,6 +14,8 @@ import dev.scriptor.server.Provider
 import dev.scriptor.ui.dom.escapeText
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.batchInsert
+import java.nio.file.Path
+import kotlin.io.path.div
 import kotlin.io.path.name
 import kotlin.io.path.readText
 
@@ -56,8 +58,8 @@ fun buildTmdbImages(
 }
 
 val TMDB_ID_REGEX = """^[^\[]*\[tmdbid-(\d+)].*$""".toRegex()
-val SEASON_NUMBER_REGEX = """^.*(\d{1,2}).*$""".toRegex()
-val EPISODE_NUMBER_REGEX = """^.*[Ss](\d{1,2})[Ee](\d{1,2}).*$""".toRegex()
+val SEASON_REGEX = """^.*?(\d{1,2})(?:\D.*)?$""".toRegex()
+val EPISODE_REGEX = """^.*[Ss](\d{1,2})[Ee](\d{1,2}).*$""".toRegex()
 
 private fun Movie.fill(
     configuration: TmdbContext.Configuration?,
@@ -182,8 +184,8 @@ private fun Episode.fill(
     season: Season,
     index: Int,
     node: EpisodeNode,
+    path: Path,
     episodeNumber: Int?,
-    media: Media,
     metadata: EpisodeMetadata?,
     details: TmdbContext.EpisodeDetails?,
 ) {
@@ -191,20 +193,20 @@ private fun Episode.fill(
     val overrideDescription = metadata?.description
     val overrideStill = metadata?.still?.ifEmpty { null }
 
-    this.path = node.path
+    this.path = path
     this.season = season
 
     when (details) {
         null -> {
             this.index = episodeNumber ?: index
-            this.title = overrideTitle ?: media.title
+            this.title = overrideTitle ?: node.name
             this.description = overrideDescription
             this.still = overrideStill.orEmpty()
         }
 
         else -> {
             this.index = details.episodeNumber ?: episodeNumber ?: index
-            this.title = overrideTitle ?: details.name ?: media.title
+            this.title = overrideTitle ?: details.name ?: node.name
             this.description = overrideDescription ?: details.overview?.let {
                 "<p>${escapeText(it, '&', '<', '>')}</p>"
             }
@@ -229,11 +231,11 @@ fun getEpisodeMetadata(
 ): Episode {
     val metadata = node.metadata?.let { parseJson(it.readText()).deserialize<EpisodeMetadata>() }
 
-    val path = node.path
+    val path = season.path / node.name
 
     val showId = show.tmdbId
 
-    val match = EPISODE_NUMBER_REGEX.matchEntire(path.name)
+    val match = EPISODE_REGEX.matchEntire(node.name)
     val seasonNumber = match?.let { it.groupValues[1].toInt() }
     val episodeNumber = match?.let { it.groupValues[2].toInt() }
 
@@ -260,17 +262,13 @@ fun getEpisodeMetadata(
         when (val entity = Episode.find(EpisodeTable.path eq path).singleOrNull()) {
             null ->
                 Episode.new {
-                    this.path = path
-                    this.season = season
-                    this.media = Media.find(MediaTable.path eq path).first()
-
                     fill(
                         configuration,
                         season,
                         index,
                         node,
+                        path,
                         episodeNumber,
-                        media,
                         metadata,
                         details,
                     )
@@ -282,12 +280,24 @@ fun getEpisodeMetadata(
                     season,
                     index,
                     node,
+                    path,
                     episodeNumber,
-                    media,
                     metadata,
                     details,
                 )
             }
+        }
+    }
+
+    sharedDb {
+        val parts = node.parts
+            .mapNotNull { Media.find(MediaTable.path eq it).singleOrNull() }
+            .filter { it !in episode.parts }
+
+        EpisodeMediaTable.batchInsert(parts) { media ->
+            this[EpisodeMediaTable.episode] = episode.id
+            this[EpisodeMediaTable.media] = media.id
+            this[EpisodeMediaTable.index] = node.parts.indexOf(media.path)
         }
     }
 
@@ -346,7 +356,7 @@ fun getSeasonMetadata(
 
     val showId = show.tmdbId
 
-    val match = SEASON_NUMBER_REGEX.matchEntire(node.path.name)
+    val match = SEASON_REGEX.matchEntire(node.path.name)
     val seasonNumber = match?.let { it.groupValues[1].toInt() }
 
     val translations = when {

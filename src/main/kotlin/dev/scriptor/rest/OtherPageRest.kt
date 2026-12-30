@@ -198,7 +198,6 @@ class OtherPageRest {
                                         false,
                                         other.id.value,
                                         other.title,
-                                        "0/master.m3u8",
                                     )
                                 }
                             }

@@ -10,6 +10,7 @@ import dev.scriptor.server.jvm.annotation.*
 import dev.scriptor.server.security.Principal
 import dev.scriptor.sharedDb
 import org.jetbrains.exposed.v1.core.SortOrder
+import kotlin.io.path.nameWithoutExtension
 import kotlin.uuid.Uuid
 
 @RequireAuth
@@ -40,7 +41,19 @@ class MovieRest {
         val movie = sharedDb { Movie.findById(id) }
             ?: throw NotFoundSignal()
 
-        val items = sharedDb { movie.items.map { PlaybackItem(it.id.value, it.title) } }
+        val items = sharedDb {
+            movie.items.map { media ->
+                val title = media.path.nameWithoutExtension
+                    .substringAfter(movie.path.nameWithoutExtension)
+                    .substringAfter('-')
+                    .trim()
+
+                PlaybackItem(
+                    media.id.value,
+                    title,
+                )
+            }
+        }
 
         return context.createPlayback(
             principal.id,
@@ -55,7 +68,16 @@ class MovieRest {
         val movie = sharedDb { Movie.findById(id) }
             ?: throw NotFoundSignal()
 
-        val items = sharedDb { movie.extra.map { PlaybackItem(it.id.value, it.title) } }
+        val items = sharedDb {
+            movie.extra.map { media ->
+                val title = media.path.nameWithoutExtension.trim()
+
+                PlaybackItem(
+                    media.id.value,
+                    title,
+                )
+            }
+        }
 
         return context.createPlayback(
             principal.id,
