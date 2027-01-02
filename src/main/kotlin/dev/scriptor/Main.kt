@@ -25,6 +25,7 @@ import dev.scriptor.server.security.Authenticator
 import dev.scriptor.server.security.Principal
 import dev.scriptor.server.server
 import org.jetbrains.exposed.v1.core.notInList
+import org.jetbrains.exposed.v1.core.notLike
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.SchemaUtils
 import java.nio.file.Path
@@ -326,6 +327,16 @@ fun main() {
             log.warning(e.stackTraceToString())
         }
     })
+
+    // TODO: remove once all passwords are updated
+    sharedDb {
+        User
+            .find(UserTable.hash notLike $$"$argon2id$%")
+            .forEach { user ->
+                log.info("migrate password of user '${user.name}' (${user.id})")
+                user.hash = chef.hash(user.hash)
+            }
+    }
 
     server.use { server ->
         scan(server, "dev.scriptor")
