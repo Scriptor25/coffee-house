@@ -6,6 +6,7 @@ import dev.scriptor.model.OffsetLimitBody
 import dev.scriptor.model.UpdateUserBody
 import dev.scriptor.model.user.User
 import dev.scriptor.model.user.UserRole
+import dev.scriptor.security.Chef
 import dev.scriptor.server.jvm.annotation.*
 import dev.scriptor.server.security.Principal
 import kotlin.uuid.Uuid
@@ -16,9 +17,12 @@ class UserRest {
 
     @RequireRole(UserRole.ADMIN)
     @Post("/", "application/json", "application/json")
-    context(context: UserContext)
+    context(
+        _: Chef,
+        users: UserContext,
+    )
     fun createUser(@Body body: CreateUserBody): User =
-        context.createUser(
+        users.createUser(
             body.name,
             body.password,
             body.role,
@@ -27,21 +31,22 @@ class UserRest {
     @Get("/[id]", "application/json")
     context(
         _: Principal,
-        context: UserContext,
+        users: UserContext,
     )
     fun getUser(@PathParameter id: Uuid): User =
-        context.getUser(id)
+        users.getUser(id)
 
     @Put("/[id]", "application/json", "application/json")
     context(
         _: Principal,
-        context: UserContext,
+        _: Chef,
+        users: UserContext,
     )
     fun updateUser(
         @PathParameter id: Uuid,
         @Body body: UpdateUserBody,
     ): User =
-        context.updateUser(
+        users.updateUser(
             id,
             name = body.name,
             role = body.role,
@@ -50,18 +55,18 @@ class UserRest {
     @Delete("/[id]")
     context(
         _: Principal,
-        context: UserContext,
+        users: UserContext,
     )
     fun deleteUser(@PathParameter id: Uuid) =
-        context.deleteUser(id)
+        users.deleteUser(id)
 
     @Post("/list", "application/json", "application/json")
     context(
         _: Principal,
-        context: UserContext,
+        users: UserContext,
     )
     fun getUserList(@Body body: OffsetLimitBody = OffsetLimitBody()): List<User> =
-        context.getUsers(
+        users.getUsers(
             body.offset,
             body.limit,
         )

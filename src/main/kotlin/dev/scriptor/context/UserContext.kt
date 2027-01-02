@@ -1,8 +1,10 @@
 package dev.scriptor.context
 
 import dev.scriptor.model.user.User
+import dev.scriptor.model.user.UserCredentials
 import dev.scriptor.model.user.UserRole
 import dev.scriptor.model.user.UserTable
+import dev.scriptor.security.Chef
 import dev.scriptor.server.ForbiddenSignal
 import dev.scriptor.server.NotFoundSignal
 import dev.scriptor.server.jvm.annotation.Context
@@ -15,6 +17,7 @@ import kotlin.uuid.Uuid
 @Context
 class UserContext {
 
+    context(chef: Chef)
     fun createUser(
         name: String,
         password: String,
@@ -22,8 +25,7 @@ class UserContext {
     ): User = sharedDb {
         User.new {
             this.name = name
-            // TODO: generate password hash
-            this.hash = password
+            this.hash = chef.hash(password)
             this.role = role
         }
     }
@@ -38,7 +40,10 @@ class UserContext {
             ?: throw NotFoundSignal()
     }
 
-    context(principal: Principal)
+    context(
+        principal: Principal,
+        chef: Chef,
+    )
     fun updateUser(
         id: Uuid,
         name: String? = null,
@@ -51,8 +56,7 @@ class UserContext {
             if (!name.isNullOrEmpty())
                 user.name = name
             if (!password.isNullOrEmpty())
-            // TODO: generate password hash
-                user.hash = password
+                user.hash = chef.hash(password)
             if (!role.isNullOrEmpty())
                 user.role = role
         }
@@ -99,6 +103,16 @@ class UserContext {
     fun existsUserWithName(name: String): Boolean =
         sharedDb { !User.find(UserTable.name eq name).empty() }
 
-    fun findUserWithName(name: String): User? =
-        sharedDb { User.find(UserTable.name eq name).singleOrNull() }
+    fun findUserWithName(name: String): UserCredentials? =
+        sharedDb {
+            User
+                .find(UserTable.name eq name)
+                .singleOrNull()
+                ?.let {
+                    UserCredentials(
+                        it.id.value,
+                        it.hash,
+                    )
+                }
+        }
 }

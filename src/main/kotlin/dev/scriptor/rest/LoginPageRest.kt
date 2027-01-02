@@ -2,6 +2,7 @@ package dev.scriptor.rest
 
 import dev.scriptor.context.SessionContext
 import dev.scriptor.context.UserContext
+import dev.scriptor.security.Chef
 import dev.scriptor.server.BadRequestSignal
 import dev.scriptor.server.FoundSignal
 import dev.scriptor.server.ParameterList
@@ -126,6 +127,7 @@ class LoginPageRest {
     @Post("/", "application/x-www-form-urlencoded")
     context(
         _: Provider,
+        _: Chef,
         _: UserContext,
         sessions: SessionContext,
     )

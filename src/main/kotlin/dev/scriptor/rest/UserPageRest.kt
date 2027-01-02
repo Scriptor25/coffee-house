@@ -4,6 +4,7 @@ import dev.scriptor.component.HeaderComponent
 import dev.scriptor.context.UserContext
 import dev.scriptor.hash
 import dev.scriptor.model.user.UserRole
+import dev.scriptor.security.Chef
 import dev.scriptor.server.*
 import dev.scriptor.server.jvm.annotation.*
 import dev.scriptor.server.result.Result
@@ -24,10 +25,10 @@ class UserPageRest {
     @ETag("/", weak = true)
     context(
         _: Principal,
-        context: UserContext,
+        users: UserContext,
     )
     fun getUserPageETag(): String {
-        val user = context.getCurrentUser()
+        val user = users.getCurrentUser()
             ?: throw ForbiddenSignal()
 
         return hash {
@@ -40,10 +41,10 @@ class UserPageRest {
     @Get("/", "text/html")
     context(
         _: Principal,
-        context: UserContext,
+        users: UserContext,
     )
     fun getUserPage(): Result {
-        val user = context.getCurrentUser()
+        val user = users.getCurrentUser()
             ?: throw ForbiddenSignal()
 
         return bundle {
@@ -159,12 +160,13 @@ class UserPageRest {
     context(
         provider: Provider,
         _: Principal,
-        context: UserContext,
+        _: Chef,
+        users: UserContext,
     )
     fun updateUser(@Body body: String): Result {
         val defaultUsername: String? = provider["username"]
 
-        val user = context.getCurrentUser()
+        val user = users.getCurrentUser()
             ?: throw ForbiddenSignal()
 
         val parameters = body
@@ -181,11 +183,11 @@ class UserPageRest {
             username == defaultUsername ->
                 throw BadRequestSignal(content = "invalid username")
 
-            username != user.name && context.existsUserWithName(username) ->
+            username != user.name && users.existsUserWithName(username) ->
                 throw BadRequestSignal(content = "invalid username")
         }
 
-        context.updateUser(
+        users.updateUser(
             user.id.value,
             name = username,
             password = password,
@@ -199,16 +201,16 @@ class UserPageRest {
     @ETag("/list", weak = true)
     context(
         _: Principal,
-        context: UserContext,
+        users: UserContext,
     )
     fun getUserListPageETag(): String {
-        val users = context.getUsers()
+        val entities = users.getUsers()
 
         return hash {
             add("users")
-            for (user in users) {
-                add(user.id)
-                add(user.name)
+            for (entity in entities) {
+                add(entity.id)
+                add(entity.name)
             }
         }
     }
@@ -217,10 +219,10 @@ class UserPageRest {
     @Get("/list", "text/html")
     context(
         _: Principal,
-        context: UserContext,
+        users: UserContext,
     )
     fun getUserListPage(): Result {
-        val users = context.getUsers()
+        val entities = users.getUsers()
 
         return bundle {
             html {
@@ -237,11 +239,11 @@ class UserPageRest {
                         h1 { +"Users" }
 
                         ul({ htmlClass = "list" }) {
-                            for (user in users) {
+                            for (entity in entities) {
                                 li {
                                     div {
-                                        span { +user.name }
-                                        a({ href = "/user/delete/${user.id}" }) { +"Delete" }
+                                        span { +entity.name }
+                                        a({ href = "/user/delete/${entity.id}" }) { +"Delete" }
                                     }
                                 }
                             }
@@ -393,7 +395,8 @@ class UserPageRest {
     context(
         provider: Provider,
         _: Principal,
-        context: UserContext,
+        _: Chef,
+        users: UserContext,
     )
     fun createUser(@Body body: String): Result {
         val parameters = body
@@ -420,11 +423,11 @@ class UserPageRest {
             username == defaultUsername ->
                 throw BadRequestSignal(content = "invalid username")
 
-            context.existsUserWithName(username) ->
+            users.existsUserWithName(username) ->
                 throw BadRequestSignal(content = "invalid username")
         }
 
-        context.createUser(
+        users.createUser(
             username,
             password,
             role,
@@ -438,10 +441,10 @@ class UserPageRest {
     @ETag("/delete/[id]", weak = true)
     context(
         _: Principal,
-        context: UserContext,
+        users: UserContext,
     )
     fun getUserDeletePageETag(@PathParameter id: Uuid): String {
-        val user = context.getUser(id)
+        val user = users.getUser(id)
 
         return hash {
             add("user")
@@ -454,10 +457,10 @@ class UserPageRest {
     @Get("/delete/[id]", "text/html")
     context(
         _: Principal,
-        context: UserContext,
+        users: UserContext,
     )
     fun getUserDeletePage(@PathParameter id: Uuid): Result {
-        val user = context.getUser(id)
+        val user = users.getUser(id)
 
         return bundle {
             html {
@@ -490,10 +493,10 @@ class UserPageRest {
     @Get("/delete/[id]/confirm")
     context(
         _: Principal,
-        context: UserContext,
+        users: UserContext,
     )
     fun getUserDeleteConfirmPage(@PathParameter id: Uuid): Result {
-        context.deleteUser(id)
+        users.deleteUser(id)
 
         return FoundSignal(
             headers = ParameterList("location" to "/user/list"),

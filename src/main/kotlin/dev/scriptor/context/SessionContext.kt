@@ -1,5 +1,6 @@
 package dev.scriptor.context
 
+import dev.scriptor.security.Chef
 import dev.scriptor.security.Jwt
 import dev.scriptor.security.JwtHeader
 import dev.scriptor.security.JwtPayload
@@ -36,6 +37,7 @@ class SessionContext {
 
     context(
         provider: Provider,
+        chef: Chef,
         users: UserContext,
     )
     fun createSession(
@@ -58,10 +60,9 @@ class SessionContext {
             val user = users.findUserWithName(username)
                 ?: throw UnauthorizedSignal()
 
-            id = user.id.value
+            id = user.id
 
-            // TODO: generate password hash
-            if (password != user.hash) {
+            if (chef.verify(password, user.hash)) {
                 throw UnauthorizedSignal()
             }
         }

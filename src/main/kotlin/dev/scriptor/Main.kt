@@ -16,6 +16,7 @@ import dev.scriptor.model.user.User
 import dev.scriptor.model.user.UserRole
 import dev.scriptor.model.user.UserTable
 import dev.scriptor.search.SearchIndex
+import dev.scriptor.security.Chef
 import dev.scriptor.security.Jwt
 import dev.scriptor.server.Provider
 import dev.scriptor.server.jvm.scan
@@ -129,6 +130,8 @@ fun main() {
     val defaultUsername = env["USERNAME"]
     val defaultPassword = env["PASSWORD"]
 
+    val pepper = env["PEPPER"]?.encodeToByteArray()
+
     val jwtSecret = env["JWT_SECRET"]
 
     val transcodingEnable = env["TRANSCODING"].toBoolean()
@@ -161,6 +164,10 @@ fun main() {
 
     provider["username"] = defaultUsername
     provider["password"] = defaultPassword
+
+    val chef = Chef(pepper)
+
+    provider.set(chef)
 
     provider["jwt-secret"] = jwtSecret
 

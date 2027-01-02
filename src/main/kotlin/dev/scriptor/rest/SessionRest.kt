@@ -3,6 +3,7 @@ package dev.scriptor.rest
 import dev.scriptor.context.SessionContext
 import dev.scriptor.context.UserContext
 import dev.scriptor.model.CreateSessionBody
+import dev.scriptor.security.Chef
 import dev.scriptor.security.Jwt
 import dev.scriptor.server.Provider
 import dev.scriptor.server.jvm.annotation.*
@@ -14,6 +15,7 @@ class SessionRest {
     @Post("/", "application/json", "text/plain")
     context(
         _: Provider,
+        _: Chef,
         _: UserContext,
         sessions: SessionContext,
     )
