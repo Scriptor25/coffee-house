@@ -1,15 +1,12 @@
 package dev.scriptor.context
 
-import dev.scriptor.model.user.User
-import dev.scriptor.model.user.UserTable
 import dev.scriptor.security.Jwt
 import dev.scriptor.security.JwtHeader
 import dev.scriptor.security.JwtPayload
 import dev.scriptor.server.Provider
+import dev.scriptor.server.UnauthorizedSignal
 import dev.scriptor.server.jvm.annotation.Context
 import dev.scriptor.server.security.Principal
-import dev.scriptor.sharedDb
-import org.jetbrains.exposed.v1.core.eq
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
@@ -37,8 +34,15 @@ class SessionContext {
         )
     }
 
-    context(provider: Provider)
-    fun createSession(username: String, password: String, instant: Instant = Clock.System.now()): Jwt? {
+    context(
+        provider: Provider,
+        users: UserContext,
+    )
+    fun createSession(
+        username: String,
+        password: String,
+        instant: Instant = Clock.System.now(),
+    ): Jwt {
         val defaultUsername: String? = provider["username"]
         val defaultPassword: String? = provider["password"]
         val secret: String? = provider["jwt-secret"]
@@ -48,28 +52,28 @@ class SessionContext {
             id = Uuid.NIL
 
             if (password != defaultPassword) {
-                return null
+                throw UnauthorizedSignal()
             }
         } else {
-            val user = sharedDb {
-                User
-                    .find(UserTable.name eq username)
-                    .singleOrNull()
-            } ?: return null
+            val user = users.findUserWithName(username)
+                ?: throw UnauthorizedSignal()
 
             id = user.id.value
 
             // TODO: generate password hash
             if (password != user.hash) {
-                return null
+                throw UnauthorizedSignal()
             }
         }
 
         return generateToken(id, instant, secret)
     }
 
-    context(provider: Provider)
-    fun renewSession(principal: Principal, instant: Instant = Clock.System.now()): Jwt {
+    context(
+        provider: Provider,
+        principal: Principal,
+    )
+    fun renewSession(instant: Instant = Clock.System.now()): Jwt {
         val secret: String? = provider["jwt-secret"]
 
         return generateToken(principal.id, instant, secret)

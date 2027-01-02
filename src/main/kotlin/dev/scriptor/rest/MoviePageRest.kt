@@ -1,12 +1,9 @@
 package dev.scriptor.rest
 
 import dev.scriptor.component.*
+import dev.scriptor.context.MovieContext
 import dev.scriptor.hash
-import dev.scriptor.model.movie.Movie
-import dev.scriptor.model.movie.MovieTable
-import dev.scriptor.search.MediaType
 import dev.scriptor.search.SearchIndex
-import dev.scriptor.server.NotFoundSignal
 import dev.scriptor.server.ParameterList
 import dev.scriptor.server.PermanentRedirectSignal
 import dev.scriptor.server.jvm.annotation.*
@@ -17,7 +14,6 @@ import dev.scriptor.ui.component
 import dev.scriptor.ui.css.builder.CssDisplay
 import dev.scriptor.ui.html.builder.HtmlButtonElementType
 import dev.scriptor.ui.html.builder.HtmlInputElementType
-import org.jetbrains.exposed.v1.core.SortOrder
 import java.net.URLDecoder
 import kotlin.uuid.Uuid
 
@@ -26,33 +22,18 @@ import kotlin.uuid.Uuid
 class MoviePageRest {
 
     @ETag("/", weak = true)
-    context(searchIndex: SearchIndex)
+    context(
+        _: SearchIndex,
+        movies: MovieContext,
+    )
     fun getMovieListPageETag(@QueryParameter query: String? = null): String? {
         val decoded = query?.let { URLDecoder.decode(it, Charsets.UTF_8).trim() }
         if (decoded != null && decoded.isEmpty())
             return null
 
-        val movies = when (decoded) {
-            null -> sharedDb {
-                Movie
-                    .all()
-                    .orderBy(MovieTable.title to SortOrder.ASC)
-                    .toList()
-            }
-
-            else -> {
-                val ids = searchIndex
-                    .search(decoded, MediaType.MOVIE)
-                    .map { it.id }
-
-                sharedDb {
-                    val entities = Movie
-                        .forIds(ids)
-                        .associateBy { it.id.value }
-
-                    ids.mapNotNull { entities[it] }
-                }
-            }
+        val entities = when (decoded) {
+            null -> movies.getMovies()
+            else -> movies.queryMovies(decoded)
         }
 
         return hash {
@@ -60,42 +41,27 @@ class MoviePageRest {
             add(decoded)
 
             add("movies")
-            for (movie in movies) {
-                add(movie.id)
-                add(movie.title)
-                add(movie.poster)
+            for (entity in entities) {
+                add(entity.id)
+                add(entity.title)
+                add(entity.poster)
             }
         }
     }
 
     @Get("/", "text/html")
-    context(searchIndex: SearchIndex)
+    context(
+        _: SearchIndex,
+        movies: MovieContext,
+    )
     fun getMovieListPage(@QueryParameter query: String? = null): Result {
         val decoded = query?.let { URLDecoder.decode(it, Charsets.UTF_8).trim() }
         if (decoded != null && decoded.isEmpty())
             throw PermanentRedirectSignal(ParameterList("location" to "/movie"))
 
-        val movies = when (decoded) {
-            null -> sharedDb {
-                Movie
-                    .all()
-                    .orderBy(MovieTable.title to SortOrder.ASC)
-                    .toList()
-            }
-
-            else -> {
-                val ids = searchIndex
-                    .search(decoded, MediaType.MOVIE)
-                    .map { it.id }
-
-                sharedDb {
-                    val entities = Movie
-                        .forIds(ids)
-                        .associateBy { it.id.value }
-
-                    ids.mapNotNull { entities[it] }
-                }
-            }
+        val entities = when (decoded) {
+            null -> movies.getMovies()
+            else -> movies.queryMovies(decoded)
         }
 
         return bundle {
@@ -129,15 +95,15 @@ class MoviePageRest {
                         h1 { +"Movies" }
 
                         +component(::MediaListComponent) {
-                            items = movies.map {
+                            items = entities.map { entity ->
                                 MediaListItem(
-                                    href = "/movie/${it.id}",
-                                    title = it.title,
+                                    href = "/movie/${entity.id}",
+                                    title = entity.title,
                                     thumbnail = { htmlClass, sizes ->
                                         +component(::ImageComponent) {
                                             this.htmlClass = htmlClass
                                             this.sizes = sizes
-                                            this.src = it.poster
+                                            this.src = entity.poster
                                         }
                                     },
                                 )
@@ -159,15 +125,14 @@ class MoviePageRest {
     }
 
     @ETag("/[id]", weak = true)
+    context(movies: MovieContext)
     fun getMovieDetailPageETag(@PathParameter id: Uuid): String {
-        lateinit var movie: Movie
+        val movie = movies.getMovie(id)
+
         var hasItems = false
         var hasExtra = false
 
         sharedDb {
-            movie = Movie.findById(id)
-                ?: throw NotFoundSignal()
-
             hasItems = movie.items.isNotEmpty()
             hasExtra = movie.extra.isNotEmpty()
         }
@@ -189,15 +154,14 @@ class MoviePageRest {
     }
 
     @Get("/[id]", "text/html")
+    context(movies: MovieContext)
     fun getMovieDetailPage(@PathParameter id: Uuid): Result {
-        lateinit var movie: Movie
+        val movie = movies.getMovie(id)
+
         var hasItems = false
         var hasExtra = false
 
         sharedDb {
-            movie = Movie.findById(id)
-                ?: throw NotFoundSignal()
-
             hasItems = movie.items.isNotEmpty()
             hasExtra = movie.extra.isNotEmpty()
         }

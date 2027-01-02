@@ -6,7 +6,7 @@ import dev.scriptor.JsonSerializable
 @JsonSerializable
 data class CreateUserBody(
     @all:JsonProperty
-    val username: String,
+    val name: String,
     @all:JsonProperty
     val password: String,
     @all:JsonProperty

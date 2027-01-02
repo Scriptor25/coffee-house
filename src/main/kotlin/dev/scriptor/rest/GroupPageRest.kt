@@ -1,12 +1,11 @@
 package dev.scriptor.rest
 
 import dev.scriptor.component.*
+import dev.scriptor.context.GroupContext
 import dev.scriptor.hash
 import dev.scriptor.model.show.Episode
-import dev.scriptor.model.show.Group
 import dev.scriptor.model.show.ParentGroup
 import dev.scriptor.model.show.Show
-import dev.scriptor.server.NotFoundSignal
 import dev.scriptor.server.jvm.annotation.*
 import dev.scriptor.server.result.Result
 import dev.scriptor.sharedDb
@@ -23,16 +22,15 @@ import kotlin.uuid.Uuid
 class GroupPageRest {
 
     @ETag("/[id]", weak = true)
+    context(groups: GroupContext)
     fun getGroupDetailPageETag(@PathParameter id: Uuid): String {
-        lateinit var group: Group
+        val group = groups.getGroup(id)
+
         lateinit var parent: ParentGroup
         lateinit var show: Show
         lateinit var episodes: List<Episode>
 
         sharedDb {
-            group = Group.findById(id)
-                ?: throw NotFoundSignal()
-
             parent = group.parent
             show = parent.show
             episodes = group.episodes.toList()
@@ -61,16 +59,15 @@ class GroupPageRest {
     }
 
     @Get("/[id]", "text/html")
+    context(groups: GroupContext)
     fun getGroupDetailPage(@PathParameter id: Uuid): Result {
-        lateinit var group: Group
+        val group = groups.getGroup(id)
+
         lateinit var parent: ParentGroup
         lateinit var show: Show
         lateinit var episodes: List<Episode>
 
         sharedDb {
-            group = Group.findById(id)
-                ?: throw NotFoundSignal()
-
             parent = group.parent
             show = parent.show
             episodes = group.episodes.toList()

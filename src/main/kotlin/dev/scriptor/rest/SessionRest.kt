@@ -1,10 +1,10 @@
 package dev.scriptor.rest
 
 import dev.scriptor.context.SessionContext
+import dev.scriptor.context.UserContext
 import dev.scriptor.model.CreateSessionBody
 import dev.scriptor.security.Jwt
 import dev.scriptor.server.Provider
-import dev.scriptor.server.UnauthorizedSignal
 import dev.scriptor.server.jvm.annotation.*
 import dev.scriptor.server.security.Principal
 
@@ -12,16 +12,24 @@ import dev.scriptor.server.security.Principal
 class SessionRest {
 
     @Post("/", "application/json", "text/plain")
-    context(_: Provider, sessions: SessionContext)
-    fun createSession(@Body body: CreateSessionBody): Jwt {
-        return sessions.createSession(body.username, body.password)
-            ?: throw UnauthorizedSignal()
-    }
+    context(
+        _: Provider,
+        _: UserContext,
+        sessions: SessionContext,
+    )
+    fun createSession(@Body body: CreateSessionBody): Jwt =
+        sessions.createSession(
+            body.username,
+            body.password,
+        )
 
     @RequireAuth
     @Get("/renew", "text/plain")
-    context(_: Provider, principal: Principal, sessions: SessionContext)
-    fun renewSession(): Jwt {
-        return sessions.renewSession(principal)
-    }
+    context(
+        _: Provider,
+        _: Principal,
+        sessions: SessionContext,
+    )
+    fun renewSession(): Jwt =
+        sessions.renewSession()
 }

@@ -184,7 +184,7 @@ data class NewTranscodingTask(
         while (state == TranscodingState.CREATED || path.notExists()) {
             when (state) {
                 TranscodingState.CREATED -> start()
-                TranscodingState.PROCESSING -> Thread.sleep(100)
+                TranscodingState.PROCESSING -> Thread.sleep(1000)
                 TranscodingState.FINISHED -> break
                 TranscodingState.FAILED -> {
                     log.warning("transcoding task $id failed")

@@ -1,7 +1,11 @@
 package dev.scriptor.rest
 
 import dev.scriptor.context.SessionContext
-import dev.scriptor.server.*
+import dev.scriptor.context.UserContext
+import dev.scriptor.server.BadRequestSignal
+import dev.scriptor.server.FoundSignal
+import dev.scriptor.server.ParameterList
+import dev.scriptor.server.Provider
 import dev.scriptor.server.jvm.annotation.*
 import dev.scriptor.server.result.Result
 import dev.scriptor.server.security.Principal
@@ -120,22 +124,29 @@ class LoginPageRest {
     }
 
     @Post("/", "application/x-www-form-urlencoded")
-    context(_: Provider, sessions: SessionContext)
+    context(
+        _: Provider,
+        _: UserContext,
+        sessions: SessionContext,
+    )
     fun postLogin(@QueryParameter next: String = "/", @Body body: String): Result {
         val parameters = body
             .split("&")
             .map { it.trim().split("=", limit = 2) }
             .associate { URLDecoder.decode(it[0], Charsets.UTF_8) to URLDecoder.decode(it[1], Charsets.UTF_8) }
 
-        val username = parameters["username"]
+        val username = parameters["username"]?.trim()?.ifEmpty { null }
             ?: throw BadRequestSignal()
-        val password = parameters["password"]
+        val password = parameters["password"]?.ifEmpty { null }
             ?: throw BadRequestSignal()
 
         val instant = Clock.System.now()
 
-        val token = sessions.createSession(username, password, instant)
-            ?: throw UnauthorizedSignal()
+        val token = sessions.createSession(
+            username,
+            password,
+            instant,
+        )
 
         val maxAge = when (val exp = token.payload.exp) {
             null -> null

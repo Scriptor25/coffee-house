@@ -6,7 +6,7 @@ import dev.scriptor.JsonSerializable
 @JsonSerializable
 data class UpdateUserBody(
     @all:JsonProperty
-    val username: String,
+    val name: String,
     @all:JsonProperty
     val role: String,
 )

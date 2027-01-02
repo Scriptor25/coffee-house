@@ -1,14 +1,11 @@
 package dev.scriptor.rest
 
 import dev.scriptor.component.*
+import dev.scriptor.context.ShowContext
 import dev.scriptor.hash
 import dev.scriptor.model.show.ParentGroup
-import dev.scriptor.model.show.Show
-import dev.scriptor.model.show.ShowTable
-import dev.scriptor.search.MediaType
 import dev.scriptor.search.SearchIndex
 import dev.scriptor.server.FoundSignal
-import dev.scriptor.server.NotFoundSignal
 import dev.scriptor.server.ParameterList
 import dev.scriptor.server.PermanentRedirectSignal
 import dev.scriptor.server.jvm.annotation.*
@@ -18,7 +15,6 @@ import dev.scriptor.ui.bundle
 import dev.scriptor.ui.component
 import dev.scriptor.ui.css.builder.*
 import dev.scriptor.ui.html.builder.HtmlInputElementType
-import org.jetbrains.exposed.v1.core.SortOrder
 import java.net.URLDecoder
 import kotlin.uuid.Uuid
 
@@ -27,33 +23,18 @@ import kotlin.uuid.Uuid
 class ShowPageRest {
 
     @ETag("/", weak = true)
-    context(searchIndex: SearchIndex)
+    context(
+        _: SearchIndex,
+        shows: ShowContext,
+    )
     fun getShowListPageETag(@QueryParameter query: String? = null): String? {
         val decoded = query?.let { URLDecoder.decode(it, Charsets.UTF_8).trim() }
         if (decoded != null && decoded.isEmpty())
             return null
 
-        val shows = when (decoded) {
-            null -> sharedDb {
-                Show
-                    .all()
-                    .orderBy(ShowTable.title to SortOrder.ASC)
-                    .toList()
-            }
-
-            else -> {
-                val ids = searchIndex
-                    .search(decoded, MediaType.SHOW)
-                    .map { it.id }
-
-                sharedDb {
-                    val entities = Show
-                        .forIds(ids)
-                        .associateBy { it.id.value }
-
-                    ids.mapNotNull { entities[it] }
-                }
-            }
+        val entities = when (decoded) {
+            null -> shows.getShows()
+            else -> shows.queryShows(decoded)
         }
 
         return hash {
@@ -61,42 +42,27 @@ class ShowPageRest {
             add(decoded)
 
             add("shows")
-            for (show in shows) {
-                add(show.id)
-                add(show.title)
-                add(show.poster)
+            for (entity in entities) {
+                add(entity.id)
+                add(entity.title)
+                add(entity.poster)
             }
         }
     }
 
     @Get("/", "text/html")
-    context(searchIndex: SearchIndex)
+    context(
+        _: SearchIndex,
+        shows: ShowContext,
+    )
     fun getShowListPage(@QueryParameter query: String? = null): Result {
         val decoded = query?.let { URLDecoder.decode(it, Charsets.UTF_8).trim() }
         if (decoded != null && decoded.isEmpty())
             throw PermanentRedirectSignal(ParameterList("location" to "/show"))
 
-        val shows = when (decoded) {
-            null -> sharedDb {
-                Show
-                    .all()
-                    .orderBy(ShowTable.title to SortOrder.ASC)
-                    .toList()
-            }
-
-            else -> {
-                val ids = searchIndex
-                    .search(decoded, MediaType.SHOW)
-                    .map { it.id }
-
-                sharedDb {
-                    val entities = Show
-                        .forIds(ids)
-                        .associateBy { it.id.value }
-
-                    ids.mapNotNull { entities[it] }
-                }
-            }
+        val entities = when (decoded) {
+            null -> shows.getShows()
+            else -> shows.queryShows(decoded)
         }
 
         return bundle {
@@ -130,15 +96,15 @@ class ShowPageRest {
                         h1 { +"Shows" }
 
                         +component(::MediaListComponent) {
-                            items = shows.map {
+                            items = entities.map { entity ->
                                 MediaListItem(
-                                    href = "/show/${it.id}",
-                                    title = it.title,
+                                    href = "/show/${entity.id}",
+                                    title = entity.title,
                                     thumbnail = { htmlClass, sizes ->
                                         +component(::ImageComponent) {
                                             this.htmlClass = htmlClass
                                             this.sizes = sizes
-                                            this.src = it.poster
+                                            this.src = entity.poster
                                         }
                                     },
                                 )
@@ -160,18 +126,18 @@ class ShowPageRest {
     }
 
     @ETag("/[id]", weak = true)
+    context(shows: ShowContext)
     fun getShowDetailPageETag(
         @PathParameter id: Uuid,
         @QueryParameter view: String? = null,
     ): String? {
-        lateinit var show: Show
+        val show = shows.getShow(id)
+
         lateinit var groups: List<ParentGroup>
         lateinit var items: List<Any?>
         var viewGroup: ParentGroup? = null
 
         sharedDb {
-            show = Show.findById(id)
-                ?: throw NotFoundSignal()
             groups = show.groups.toList()
 
             viewGroup = view
@@ -229,18 +195,18 @@ class ShowPageRest {
     }
 
     @Get("/[id]", "text/html")
+    context(shows: ShowContext)
     fun getShowDetailPage(
         @PathParameter id: Uuid,
         @QueryParameter view: String? = null,
     ): Result {
-        lateinit var show: Show
+        val show = shows.getShow(id)
+
         lateinit var groups: List<ParentGroup>
         lateinit var items: List<MediaListItem>
         var viewGroup: ParentGroup? = null
 
         sharedDb {
-            show = Show.findById(id)
-                ?: throw NotFoundSignal()
             groups = show.groups.toList()
 
             viewGroup = view

@@ -1,10 +1,9 @@
 package dev.scriptor.rest
 
+import dev.scriptor.context.MediaContext
 import dev.scriptor.model.OffsetLimitBody
 import dev.scriptor.model.media.Media
-import dev.scriptor.server.NotFoundSignal
 import dev.scriptor.server.jvm.annotation.*
-import dev.scriptor.sharedDb
 import kotlin.uuid.Uuid
 
 @RequireAuth
@@ -12,19 +11,15 @@ import kotlin.uuid.Uuid
 class MediaRest {
 
     @Get("/[id]", "application/json")
-    fun getMedia(@PathParameter id: Uuid): Media {
-        return sharedDb { Media.findById(id) }
-            ?: throw NotFoundSignal()
-    }
+    context(mediaItems: MediaContext)
+    fun getMedia(@PathParameter id: Uuid): Media =
+        mediaItems.getMedia(id)
 
     @Post("/list", "application/json", "application/json")
-    fun getMediaList(@Body body: OffsetLimitBody = OffsetLimitBody()): List<Media> {
-        return sharedDb {
-            Media
-                .all()
-                .offset(body.offset)
-                .limit(body.limit)
-                .toList()
-        }
-    }
+    context(mediaItems: MediaContext)
+    fun getMediaList(@Body body: OffsetLimitBody = OffsetLimitBody()): List<Media> =
+        mediaItems.getMedia(
+            body.offset,
+            body.limit,
+        )
 }

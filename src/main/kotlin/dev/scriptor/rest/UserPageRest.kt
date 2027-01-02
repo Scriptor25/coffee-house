@@ -1,22 +1,19 @@
 package dev.scriptor.rest
 
 import dev.scriptor.component.HeaderComponent
+import dev.scriptor.context.UserContext
 import dev.scriptor.hash
-import dev.scriptor.model.user.User
 import dev.scriptor.model.user.UserRole
-import dev.scriptor.model.user.UserTable
 import dev.scriptor.server.*
 import dev.scriptor.server.jvm.annotation.*
 import dev.scriptor.server.result.Result
 import dev.scriptor.server.security.Principal
-import dev.scriptor.sharedDb
 import dev.scriptor.ui.bundle
 import dev.scriptor.ui.component
 import dev.scriptor.ui.css.builder.*
 import dev.scriptor.ui.html.builder.HtmlButtonElementType
 import dev.scriptor.ui.html.builder.HtmlHidden
 import dev.scriptor.ui.html.builder.HtmlInputElementType
-import org.jetbrains.exposed.v1.core.eq
 import java.net.URLDecoder
 import kotlin.uuid.Uuid
 
@@ -25,15 +22,13 @@ import kotlin.uuid.Uuid
 class UserPageRest {
 
     @ETag("/", weak = true)
-    context(principal: Principal)
-    fun getUserPageETag(): String? {
-        val user = when (principal.id) {
-            Uuid.NIL ->
-                return null
-
-            else -> sharedDb { User.findById(principal.id) }
-                ?: throw NotFoundSignal()
-        }
+    context(
+        _: Principal,
+        context: UserContext,
+    )
+    fun getUserPageETag(): String {
+        val user = context.getCurrentUser()
+            ?: throw ForbiddenSignal()
 
         return hash {
             add("user")
@@ -43,15 +38,13 @@ class UserPageRest {
     }
 
     @Get("/", "text/html")
-    context(principal: Principal)
+    context(
+        _: Principal,
+        context: UserContext,
+    )
     fun getUserPage(): Result {
-        val user = when (principal.id) {
-            Uuid.NIL ->
-                throw ForbiddenSignal()
-
-            else -> sharedDb { User.findById(principal.id) }
-                ?: throw NotFoundSignal()
-        }
+        val user = context.getCurrentUser()
+            ?: throw ForbiddenSignal()
 
         return bundle {
             html {
@@ -165,18 +158,14 @@ class UserPageRest {
     @Post("/", "application/x-www-form-urlencoded")
     context(
         provider: Provider,
-        principal: Principal,
+        _: Principal,
+        context: UserContext,
     )
-    fun postUser(@Body body: String): Result {
+    fun updateUser(@Body body: String): Result {
         val defaultUsername: String? = provider["username"]
 
-        val user = when (principal.id) {
-            Uuid.NIL ->
-                throw ForbiddenSignal()
-
-            else -> sharedDb { User.findById(principal.id) }
-                ?: throw NotFoundSignal()
-        }
+        val user = context.getCurrentUser()
+            ?: throw ForbiddenSignal()
 
         val parameters = body
             .split("&")
@@ -187,21 +176,20 @@ class UserPageRest {
         val password = parameters["password"]
 
         when {
+            username.isNullOrEmpty() -> Unit
+
             username == defaultUsername ->
                 throw BadRequestSignal(content = "invalid username")
 
-            !username.isNullOrEmpty()
-                    && username != user.name
-                    && sharedDb { !User.find(UserTable.name eq username).empty() } ->
+            username != user.name && context.existsUserWithName(username) ->
                 throw BadRequestSignal(content = "invalid username")
         }
 
-        sharedDb {
-            if (!username.isNullOrEmpty())
-                user.name = username
-            if (!password.isNullOrEmpty())
-                user.hash = password
-        }
+        context.updateUser(
+            user.id.value,
+            name = username,
+            password = password,
+        )
 
         return FoundSignal(
             headers = ParameterList("location" to "/user"),
@@ -209,8 +197,12 @@ class UserPageRest {
     }
 
     @ETag("/list", weak = true)
+    context(
+        _: Principal,
+        context: UserContext,
+    )
     fun getUserListPageETag(): String {
-        val users = sharedDb { User.all().toList() }
+        val users = context.getUsers()
 
         return hash {
             add("users")
@@ -223,8 +215,12 @@ class UserPageRest {
 
     @RequireRole(UserRole.ADMIN)
     @Get("/list", "text/html")
+    context(
+        _: Principal,
+        context: UserContext,
+    )
     fun getUserListPage(): Result {
-        val users = sharedDb { User.all().toList() }
+        val users = context.getUsers()
 
         return bundle {
             html {
@@ -394,8 +390,12 @@ class UserPageRest {
 
     @RequireRole(UserRole.ADMIN)
     @Post("/create", "application/x-www-form-urlencoded")
-    context(provider: Provider)
-    fun postUserCreate(@Body body: String): Result {
+    context(
+        provider: Provider,
+        _: Principal,
+        context: UserContext,
+    )
+    fun createUser(@Body body: String): Result {
         val parameters = body
             .split("&")
             .map { it.trim().split("=", limit = 2) }
@@ -417,18 +417,18 @@ class UserPageRest {
             role.isNullOrEmpty() || role !in setOf(UserRole.ADMIN, UserRole.USER) ->
                 throw BadRequestSignal(content = "invalid role")
 
-            username == defaultUsername || sharedDb { !User.find(UserTable.name eq username).empty() } ->
+            username == defaultUsername ->
+                throw BadRequestSignal(content = "invalid username")
+
+            context.existsUserWithName(username) ->
                 throw BadRequestSignal(content = "invalid username")
         }
 
-        sharedDb {
-            User.new {
-                this.name = username
-                // TODO: generate password hash
-                this.hash = password
-                this.role = role
-            }
-        }
+        context.createUser(
+            username,
+            password,
+            role,
+        )
 
         return FoundSignal(
             headers = ParameterList("location" to "/user/list"),
@@ -436,9 +436,12 @@ class UserPageRest {
     }
 
     @ETag("/delete/[id]", weak = true)
+    context(
+        _: Principal,
+        context: UserContext,
+    )
     fun getUserDeletePageETag(@PathParameter id: Uuid): String {
-        val user = sharedDb { User.findById(id) }
-            ?: throw NotFoundSignal()
+        val user = context.getUser(id)
 
         return hash {
             add("user")
@@ -449,9 +452,12 @@ class UserPageRest {
 
     @RequireRole(UserRole.ADMIN)
     @Get("/delete/[id]", "text/html")
+    context(
+        _: Principal,
+        context: UserContext,
+    )
     fun getUserDeletePage(@PathParameter id: Uuid): Result {
-        val user = sharedDb { User.findById(id) }
-            ?: throw NotFoundSignal()
+        val user = context.getUser(id)
 
         return bundle {
             html {
@@ -482,11 +488,12 @@ class UserPageRest {
 
     @RequireRole(UserRole.ADMIN)
     @Get("/delete/[id]/confirm")
+    context(
+        _: Principal,
+        context: UserContext,
+    )
     fun getUserDeleteConfirmPage(@PathParameter id: Uuid): Result {
-        val user = sharedDb { User.findById(id) }
-            ?: throw NotFoundSignal()
-
-        sharedDb { user.delete() }
+        context.deleteUser(id)
 
         return FoundSignal(
             headers = ParameterList("location" to "/user/list"),

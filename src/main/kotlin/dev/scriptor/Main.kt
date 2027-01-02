@@ -338,9 +338,9 @@ fun main() {
             Duration.ZERO,
             60L.minutes,
         ) {
-            val context: PlaybackContext = provider.get()
+            val playbacks: PlaybackContext = provider.get()
                 ?: error("missing playback context")
-            context.cleanup()
+            playbacks.deleteExpiredPlaybacks()
         }
 
         server.register(
@@ -348,9 +348,9 @@ fun main() {
             Duration.ZERO,
             12L.hours,
         ) {
-            val context: TranscodingManager = provider.get()
+            val transcodingTasks: TranscodingManager = provider.get()
                 ?: error("missing transcoding manager")
-            context.cleanup()
+            transcodingTasks.deleteExpiredTranscodingTasks()
         }
 
         server.start()

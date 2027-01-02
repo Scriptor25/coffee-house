@@ -3,6 +3,7 @@ package dev.scriptor.rest
 import dev.scriptor.JsonArrayNode
 import dev.scriptor.TranscodingManager
 import dev.scriptor.context.PlaybackContext
+import dev.scriptor.context.UserContext
 import dev.scriptor.hls.HlsPlaylist
 import dev.scriptor.hls.HlsPlaylistEntry
 import dev.scriptor.hls.serialize
@@ -28,10 +29,12 @@ import kotlin.uuid.Uuid
 @Controller("/resource/playback")
 class PlaybackRest {
 
-    context(context: PlaybackContext)
-    private fun item(id: Uuid, index: Int): Media {
-        val playback = context.getPlayback(id)
-            ?: throw NotFoundSignal()
+    context(playbacks: PlaybackContext)
+    private fun item(
+        id: Uuid,
+        index: Int,
+    ): Media {
+        val playback = playbacks.getPlayback(id)
 
         val media = sharedDb { playback.media.toList() }
         if (index !in media.indices)
@@ -40,7 +43,11 @@ class PlaybackRest {
         return media[index]
     }
 
-    private fun stream(range: RangeHeader?, path: Path, type: String): Result {
+    private fun stream(
+        range: RangeHeader?,
+        path: Path,
+        type: String,
+    ): Result {
         val channel = FileChannel.open(path)
 
         if (range == null) {
@@ -74,23 +81,24 @@ class PlaybackRest {
 
     @RequireAuth
     @Post("/", "application/json", "text/plain")
-    context(principal: Principal, context: PlaybackContext)
-    fun createPlayback(@Body body: CreatePlaybackBody): Uuid {
-        return context.createPlayback(
-            principal.id,
+    context(
+        _: Principal,
+        _: UserContext,
+        playbacks: PlaybackContext,
+    )
+    fun createPlayback(@Body body: CreatePlaybackBody): Uuid =
+        playbacks.createPlayback(
             body.name,
             body.items,
         )
-    }
 
     @Get("/[id]/playlist.m3u8", "application/x-mpegurl")
-    context(context: PlaybackContext)
+    context(playbacks: PlaybackContext)
     fun getPlaylist(
         @PathParameter id: Uuid,
         @QueryParameter direct: Boolean = false,
     ): String {
-        val playback = context.getPlayback(id)
-            ?: throw NotFoundSignal()
+        val playback = playbacks.getPlayback(id)
 
         val items = sharedDb {
             playback.items.mapNotNull {
@@ -138,7 +146,11 @@ class PlaybackRest {
     ): Result {
         val item = item(id, index)
 
-        return stream(range, item.path, item.type)
+        return stream(
+            range,
+            item.path,
+            item.type,
+        )
     }
 
     @Get("/[id]/[index]/master.m3u8", "application/vnd.apple.mpegurl")
@@ -216,7 +228,11 @@ class PlaybackRest {
             else -> error("dead code")
         }
 
-        return stream(range, path, type)
+        return stream(
+            range,
+            path,
+            type,
+        )
     }
 
     @Get("/[id]/[index]/chapters.json", "application/json")

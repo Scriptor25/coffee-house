@@ -1,15 +1,13 @@
 package dev.scriptor.rest
 
+import dev.scriptor.context.UserContext
 import dev.scriptor.model.CreateUserBody
 import dev.scriptor.model.OffsetLimitBody
 import dev.scriptor.model.UpdateUserBody
 import dev.scriptor.model.user.User
 import dev.scriptor.model.user.UserRole
-import dev.scriptor.server.ForbiddenSignal
-import dev.scriptor.server.NotFoundSignal
 import dev.scriptor.server.jvm.annotation.*
 import dev.scriptor.server.security.Principal
-import dev.scriptor.sharedDb
 import kotlin.uuid.Uuid
 
 @RequireAuth
@@ -18,78 +16,53 @@ class UserRest {
 
     @RequireRole(UserRole.ADMIN)
     @Post("/", "application/json", "application/json")
-    fun createUser(@Body body: CreateUserBody): User {
-        return sharedDb {
-            User.new {
-                this.name = body.username
-                // TODO: generate password hash
-                this.hash = body.password
-                this.role = body.role
-            }
-        }
-    }
+    context(context: UserContext)
+    fun createUser(@Body body: CreateUserBody): User =
+        context.createUser(
+            body.name,
+            body.password,
+            body.role,
+        )
 
     @Get("/[id]", "application/json")
-    context(principal: Principal)
-    fun getUser(@PathParameter id: Uuid): User {
-        if (UserRole.ADMIN !in principal.roles && principal.id != id) {
-            throw ForbiddenSignal()
-        }
-
-        return sharedDb { User.findById(id) }
-            ?: throw NotFoundSignal()
-    }
+    context(
+        _: Principal,
+        context: UserContext,
+    )
+    fun getUser(@PathParameter id: Uuid): User =
+        context.getUser(id)
 
     @Put("/[id]", "application/json", "application/json")
-    context(principal: Principal)
+    context(
+        _: Principal,
+        context: UserContext,
+    )
     fun updateUser(
         @PathParameter id: Uuid,
         @Body body: UpdateUserBody,
-    ): User {
-        if (UserRole.ADMIN !in principal.roles && principal.id != id) {
-            throw ForbiddenSignal()
-        }
+    ): User =
+        context.updateUser(
+            id,
+            name = body.name,
+            role = body.role,
+        )
 
-        // TODO: route for updating password
-
-        return sharedDb {
-            User.findByIdAndUpdate(id) {
-                it.name = body.username
-                it.role = body.role
-            }
-        } ?: throw NotFoundSignal()
-    }
-
-    @Delete("/[id]", "application/json")
-    context(principal: Principal)
-    fun deleteUser(@PathParameter id: Uuid): User {
-        if (UserRole.ADMIN !in principal.roles && principal.id != id) {
-            throw ForbiddenSignal()
-        }
-
-        return sharedDb {
-            User.findByIdAndUpdate(id) {
-                it.delete()
-            }
-        } ?: throw NotFoundSignal()
-    }
+    @Delete("/[id]")
+    context(
+        _: Principal,
+        context: UserContext,
+    )
+    fun deleteUser(@PathParameter id: Uuid) =
+        context.deleteUser(id)
 
     @Post("/list", "application/json", "application/json")
-    context(principal: Principal)
-    fun getUserList(@Body body: OffsetLimitBody = OffsetLimitBody()): List<User> {
-        return when {
-            UserRole.ADMIN in principal.roles -> sharedDb {
-                User
-                    .all()
-                    .offset(body.offset)
-                    .limit(body.limit)
-                    .toList()
-            }
-
-            else -> {
-                val self = sharedDb { User.findById(principal.id) }
-                listOfNotNull(self)
-            }
-        }
-    }
+    context(
+        _: Principal,
+        context: UserContext,
+    )
+    fun getUserList(@Body body: OffsetLimitBody = OffsetLimitBody()): List<User> =
+        context.getUsers(
+            body.offset,
+            body.limit,
+        )
 }

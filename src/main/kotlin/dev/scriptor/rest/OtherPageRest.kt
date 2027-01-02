@@ -4,22 +4,17 @@ import dev.scriptor.component.HeaderComponent
 import dev.scriptor.component.MediaListComponent
 import dev.scriptor.component.MediaListItem
 import dev.scriptor.component.MediaListMode
+import dev.scriptor.context.OtherContext
 import dev.scriptor.hash
-import dev.scriptor.model.other.Other
-import dev.scriptor.model.other.OtherTable
-import dev.scriptor.search.MediaType
 import dev.scriptor.search.SearchIndex
-import dev.scriptor.server.NotFoundSignal
 import dev.scriptor.server.ParameterList
 import dev.scriptor.server.PermanentRedirectSignal
 import dev.scriptor.server.jvm.annotation.*
 import dev.scriptor.server.result.Result
-import dev.scriptor.sharedDb
 import dev.scriptor.ui.bundle
 import dev.scriptor.ui.component
 import dev.scriptor.ui.html.builder.HtmlButtonElementType
 import dev.scriptor.ui.html.builder.HtmlInputElementType
-import org.jetbrains.exposed.v1.core.SortOrder
 import java.net.URLDecoder
 import kotlin.uuid.Uuid
 
@@ -28,33 +23,18 @@ import kotlin.uuid.Uuid
 class OtherPageRest {
 
     @ETag("/", weak = true)
-    context(searchIndex: SearchIndex)
+    context(
+        _: SearchIndex,
+        others: OtherContext,
+    )
     fun getOtherListPageETag(@QueryParameter query: String? = null): String? {
         val decoded = query?.let { URLDecoder.decode(it, Charsets.UTF_8).trim() }
         if (decoded != null && decoded.isEmpty())
             return null
 
-        val others = when (decoded) {
-            null -> sharedDb {
-                Other
-                    .all()
-                    .orderBy(OtherTable.title to SortOrder.ASC)
-                    .toList()
-            }
-
-            else -> {
-                val ids = searchIndex
-                    .search(decoded, MediaType.OTHER)
-                    .map { it.id }
-
-                sharedDb {
-                    val entities = Other
-                        .forIds(ids)
-                        .associateBy { it.id.value }
-
-                    ids.mapNotNull { entities[it] }
-                }
-            }
+        val entities = when (decoded) {
+            null -> others.getOthers()
+            else -> others.queryOthers(decoded)
         }
 
         return hash {
@@ -62,41 +42,26 @@ class OtherPageRest {
             add(decoded)
 
             add("others")
-            for (other in others) {
-                add(other.id)
-                add(other.title)
+            for (entity in entities) {
+                add(entity.id)
+                add(entity.title)
             }
         }
     }
 
     @Get("/", "text/html")
-    context(searchIndex: SearchIndex)
+    context(
+        _: SearchIndex,
+        others: OtherContext,
+    )
     fun getOtherListPage(@QueryParameter query: String? = null): Result {
         val decoded = query?.let { URLDecoder.decode(it, Charsets.UTF_8).trim() }
         if (decoded != null && decoded.isEmpty())
             throw PermanentRedirectSignal(ParameterList("location" to "/other"))
 
-        val others = when (decoded) {
-            null -> sharedDb {
-                Other
-                    .all()
-                    .orderBy(OtherTable.title to SortOrder.ASC)
-                    .toList()
-            }
-
-            else -> {
-                val ids = searchIndex
-                    .search(decoded, MediaType.OTHER)
-                    .map { it.id }
-
-                sharedDb {
-                    val entities = Other
-                        .forIds(ids)
-                        .associateBy { it.id.value }
-
-                    ids.mapNotNull { entities[it] }
-                }
-            }
+        val entities = when (decoded) {
+            null -> others.getOthers()
+            else -> others.queryOthers(decoded)
         }
 
         return bundle {
@@ -130,10 +95,10 @@ class OtherPageRest {
                         h1 { +"Others" }
 
                         +component(::MediaListComponent) {
-                            items = others.map {
+                            items = entities.map { entity ->
                                 MediaListItem(
-                                    href = "/other/${it.id}",
-                                    title = it.title,
+                                    href = "/other/${entity.id}",
+                                    title = entity.title,
                                 )
                             }
                             mode = MediaListMode.LIST_COMPACT
@@ -153,9 +118,9 @@ class OtherPageRest {
     }
 
     @ETag("/[id]", weak = true)
+    context(others: OtherContext)
     fun getOtherDetailPageETag(@PathParameter id: Uuid): String {
-        val other = sharedDb { Other.findById(id) }
-            ?: throw NotFoundSignal()
+        val other = others.getOther(id)
 
         return hash {
             add("other")
@@ -165,9 +130,9 @@ class OtherPageRest {
     }
 
     @Get("/[id]", "text/html")
+    context(others: OtherContext)
     fun getOtherDetailPage(@PathParameter id: Uuid): Result {
-        val other = sharedDb { Other.findById(id) }
-            ?: throw NotFoundSignal()
+        val other = others.getOther(id)
 
         return bundle {
             html {

@@ -1,11 +1,10 @@
 package dev.scriptor.rest
 
 import dev.scriptor.component.*
+import dev.scriptor.context.SeasonContext
 import dev.scriptor.hash
 import dev.scriptor.model.show.Episode
-import dev.scriptor.model.show.Season
 import dev.scriptor.model.show.Show
-import dev.scriptor.server.NotFoundSignal
 import dev.scriptor.server.jvm.annotation.*
 import dev.scriptor.server.result.Result
 import dev.scriptor.sharedDb
@@ -22,15 +21,14 @@ import kotlin.uuid.Uuid
 class SeasonPageRest {
 
     @ETag("/[id]", weak = true)
+    context(seasons: SeasonContext)
     fun getSeasonDetailPageETag(@PathParameter id: Uuid): String {
-        lateinit var season: Season
+        val season = seasons.getSeason(id)
+
         lateinit var show: Show
         lateinit var episodes: List<Episode>
 
         sharedDb {
-            season = Season.findById(id)
-                ?: throw NotFoundSignal()
-
             show = season.show
             episodes = season.episodes.toList()
         }
@@ -58,15 +56,14 @@ class SeasonPageRest {
     }
 
     @Get("/[id]", "text/html")
+    context(seasons: SeasonContext)
     fun getSeasonDetailPage(@PathParameter id: Uuid): Result {
-        lateinit var season: Season
+        val season = seasons.getSeason(id)
+
         lateinit var show: Show
         lateinit var episodes: List<Episode>
 
         sharedDb {
-            season = Season.findById(id)
-                ?: throw NotFoundSignal()
-
             show = season.show
             episodes = season.episodes.toList()
         }

@@ -23,3 +23,6 @@ platform = "jvm"
 
 [compiler.common]
 kotlinVersion = "2.4.21"
+
+[compiler.jvm]
+target = "25"

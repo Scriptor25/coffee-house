@@ -4,9 +4,9 @@ import dev.scriptor.model.playback.Playback
 import dev.scriptor.model.playback.PlaybackItem
 import dev.scriptor.model.playback.PlaybackMediaTable
 import dev.scriptor.model.playback.PlaybackTable
-import dev.scriptor.model.user.User
 import dev.scriptor.server.NotFoundSignal
 import dev.scriptor.server.jvm.annotation.Context
+import dev.scriptor.server.security.Principal
 import dev.scriptor.sharedDb
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
@@ -20,16 +20,15 @@ import kotlin.uuid.Uuid
 @Context
 class PlaybackContext {
 
+    context(
+        _: Principal,
+        users: UserContext,
+    )
     fun createPlayback(
-        userId: Uuid,
         name: String,
         items: List<PlaybackItem>,
     ): Uuid {
-        val user = when (userId) {
-            Uuid.NIL -> null
-            else -> sharedDb { User.findById(userId) }
-                ?: throw NotFoundSignal()
-        }
+        val user = users.getCurrentUser()
 
         val createdAt = Clock.System.now()
         val expiresAt = createdAt + 24.hours
@@ -97,16 +96,16 @@ class PlaybackContext {
         }
     }
 
-    fun getPlayback(id: Uuid): Playback? {
+    fun getPlayback(id: Uuid): Playback {
         val instant = Clock.System.now()
 
         return sharedDb {
             when (val playback = Playback.findById(id)) {
-                null -> null
+                null -> throw NotFoundSignal()
 
                 else if (playback.expiresAt - instant).isNegative() -> {
                     playback.delete()
-                    null
+                    throw NotFoundSignal()
                 }
 
                 else -> playback
@@ -114,17 +113,14 @@ class PlaybackContext {
         }
     }
 
-    fun cleanup() {
+    fun deleteExpiredPlaybacks() {
         val instant = Clock.System.now()
 
         sharedDb {
-            val entries = Playback
+            Playback
                 .all()
-                .forUpdate()
                 .filter { it.expiresAt < instant }
-            for (entry in entries) {
-                entry.delete()
-            }
+                .forEach { it.delete() }
         }
     }
 }

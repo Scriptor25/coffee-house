@@ -720,7 +720,10 @@ class TranscodingManager(
         }
     }
 
-    private fun createNewTranscodingTask(media: Media, path: Path): NewTranscodingTask {
+    private fun createNewTranscodingTask(
+        media: Media,
+        path: Path,
+    ): NewTranscodingTask {
         lateinit var videoTracks: List<VideoTrack>
         lateinit var audioTracks: List<AudioTrack>
         lateinit var subtitleTracks: List<SubtitleTrack>
@@ -829,7 +832,10 @@ class TranscodingManager(
         localDb {
             when (task) {
                 is NewTranscodingTask -> {
-                    entry.state = task.state
+                    entry.state = when (task.state) {
+                        TranscodingState.FAILED -> TranscodingState.CREATED
+                        else -> task.state
+                    }
                     entry.access = now
                 }
 
@@ -843,7 +849,7 @@ class TranscodingManager(
     }
 
     @OptIn(ExperimentalPathApi::class)
-    fun cleanup() {
+    fun deleteExpiredTranscodingTasks() {
         val cutoff = Clock.System.now() - 12.hours
 
         val media = sharedDb {
@@ -853,16 +859,14 @@ class TranscodingManager(
                 .toSet()
         }
 
-        val entries = localDb {
+        localDb {
             Transcoding
                 .all()
                 .filter { it.media !in media || (!it.state.active && it.access < cutoff) }
-                .toList()
-        }
-
-        for (entry in entries) {
-            entry.path.deleteRecursively()
-            localDb { entry.delete() }
+                .forEach {
+                    it.path.deleteRecursively()
+                    localDb { it.delete() }
+                }
         }
     }
 }
