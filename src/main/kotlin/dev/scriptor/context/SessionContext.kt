@@ -62,7 +62,7 @@ class SessionContext {
 
             id = user.id
 
-            if (chef.verify(password, user.hash)) {
+            if (!chef.verify(password, user.hash)) {
                 throw UnauthorizedSignal()
             }
         }

@@ -22,6 +22,8 @@ maven = [
     "org.apache.lucene:lucene-core:10.6.1",
     "org.apache.lucene:lucene-analysis-common:10.6.1",
     "org.apache.lucene:lucene-queryparser:10.6.1",
+    # argon2
+    "de.mkammerer:argon2-jvm:2.12",
 ]
 
 [sources.main]

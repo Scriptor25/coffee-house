@@ -15,7 +15,7 @@ class HashBuilder {
     }
 
     fun add(value: String?) {
-        add(value?.toByteArray(Charsets.UTF_8))
+        add(value?.encodeToByteArray())
     }
 
     fun add(value: Any?) {
