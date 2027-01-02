@@ -6,7 +6,7 @@ import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
 class Chef(
-    private val pepper: ByteArray?,
+    pepper: ByteArray?,
 ) {
     private companion object {
         const val ITERATIONS = 3
@@ -18,6 +18,8 @@ class Chef(
         Argon2Factory.Argon2Types.ARGON2id,
     )
 
+    private val pepper: ByteArray? = pepper?.copyOf()
+
     private fun prepare(bytes: ByteArray): ByteArray {
         val key = pepper ?: return bytes.copyOf()
 
@@ -28,7 +30,7 @@ class Chef(
     }
 
     init {
-        require(pepper == null || pepper.size >= 32) {
+        require(this.pepper == null || this.pepper.size >= 32) {
             "pepper must be at least 32 bytes"
         }
     }
